@@ -153,7 +153,7 @@ Klucz w `seen` zawiera czas wydania, żeby ID wiadomości (2 B) mogło się powt
 Od BHL-58 jest jeden typ wiadomości: STAN, czyli cały stan rejonu. Nowsza wiadomość zastępuje starszą w całości, a pusta kończy wszystkie alerty. To otwiera atak, którego wcześniej nie było. O 12:00 RCB nadaje pusty stan, o 12:10 ewakuację. Atakujący zagłusza prawdziwą pętlę i odtwarza nagranie z 12:00. Telefon, który nie odebrał jeszcze wiadomości z 12:10, pokazuje **zweryfikowane** „nic nie obowiązuje”. To gorsze niż brak odbioru, bo wygląda jak potwierdzenie bezpieczeństwa.
 
 Obrona:
-- Telefon trzyma dla każdej pary `(ID klucza, rejon)` znacznik najnowszego `(czas wydania, ID wiadomości)` i ignoruje wszystko starsze.
+- Telefon trzyma dla każdej pary `(ID klucza, środek rejonu)` znacznik najnowszego `(czas wydania, ID wiadomości)` i ignoruje wszystko starsze.
 - Znacznik zostaje **po wygaśnięciu stanu**. Inaczej po wygaśnięciu krótkiej wiadomości dałoby się wrócić do starszej z dłuższą ważnością.
 - Znacznik zostaje **po restarcie aplikacji**, bo jest zapisany na dysku.
 - UI pokazuje czas wydania stanu („stan na 12:00”), żeby nieaktualny stan nie wyglądał na bieżący.
