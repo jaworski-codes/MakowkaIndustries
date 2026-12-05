@@ -26,21 +26,35 @@ Jedna wiadomość niesie **cały aktualny stan rejonu**: aktywne alerty i punkty
 
 | Offset | Pole | B | Kodowanie |
 |---|---|---|---|
-| 0 | rejon | 2 | `u16`, klucz do słownika rejonów (nazwa, środek) w aplikacji; lista: sekcja „Rejony” |
-| 2 | flagi | 1 | bit 7: **ĆWICZENIA**; bity 6–0 = `0` (odbiorca je ignoruje) |
-| 3 | liczba alertów `nA` | 1 | `0..255` |
-| 4 | alerty | 2 × `nA` | `u16` kod alertu (tabela niżej), bez powtórzeń; kolejność = kolejność wyświetlania (najważniejszy pierwszy) |
-| 4 + 2·`nA` | punkty | 6 × `nP` | do końca treści; `nP` = reszta / 6 |
+| 0 | środek rejonu | 6 | szerokość i długość geograficzna, sekcja „Rejon” |
+| 6 | flagi | 1 | bit 7: **ĆWICZENIA**; bity 6–0 = `0` (odbiorca je ignoruje) |
+| 7 | liczba alertów `nA` | 1 | `0..255` |
+| 8 | alerty | 2 × `nA` | `u16` kod alertu (tabela niżej), bez powtórzeń; kolejność = kolejność wyświetlania (najważniejszy pierwszy) |
+| 8 + 2·`nA` | punkty | 6 × `nP` | do końca treści; `nP` = reszta / 6 |
 
-Liczby punktów nie przesyłamy, wynika z długości treści. Treść ma co najmniej 4 B (`nA = 0` i brak punktów = w rejonie nic nie obowiązuje). Jeśli treść ma < 4 B albo reszta po alertach nie dzieli się przez 6, treść jest błędna: odbiorca nic nie pokazuje (jak `malformed`).
+Liczby punktów nie przesyłamy, wynika z długości treści. Treść ma co najmniej 8 B (`nA = 0` i brak punktów = w rejonie nic nie obowiązuje). Jeśli treść ma < 8 B albo reszta po alertach nie dzieli się przez 6, treść jest błędna: odbiorca nic nie pokazuje (jak `malformed`).
 
-### Rejony
+### Rejon
 
-> **TODO (BHL-58):** brak listy rejonów. Encoder i aplikacja muszą mieć tę samą tabelę: kod `u16`, nazwa, środek (lat/lon). Każdy punkt rejonu musi leżeć w ±20 km od środka. Do demo wystarczy 1 rejon (`0x0001`, środek w miejscu hackathonu). Rejon `0x0102` w wektorach testowych jest umowny. Bez tej tabeli nie da się przeliczyć `dx`/`dy` na mapę.
+Rejon to obszar ±20 km wokół środka, który nadawca podaje **w każdej wiadomości**. Aplikacja nie ma tabeli rejonów, więc nadawca może ustawić rejon w dowolnym miejscu bez aktualizacji aplikacji (w kryzysie nie będzie internetu, żeby ją zaktualizować). Koszt: 4 B więcej niż 2-bajtowy kod rejonu, czyli ~0,13 s na wiadomość.
 
-| Kod | Nazwa | Środek (lat, lon) |
-|---|---|---|
-| — | TODO | — |
+| Offset | Pole | B | Kodowanie |
+|---|---|---|---|
+| 0 | szerokość | 3 | 24-bitowa liczba ze znakiem (U2): `round(lat · 2²³ / 90)`; `90°` → `8388607` |
+| 3 | długość | 3 | 24-bitowa liczba ze znakiem (U2): `round(lon · 2²³ / 180)`; `180°` → `−2²³` (to ten sam południk co `−180°`) |
+
+Rozdzielczość: ~1,2 m po szerokości, ~1,5 m po długości (w Polsce). Odbiorca: `lat = v · 90 / 2²³`, `lon = v · 180 / 2²³`.
+
+Stan rejonu w aplikacji jest kluczowany parą **(ID klucza, 6 B środka)**. Nadawca musi więc nadawać dany rejon zawsze z identycznym środkiem, inaczej aplikacja pokaże dwa rejony zamiast zastąpić stan.
+
+Przeliczenie punktu (`dx`, `dy` w metrach) na współrzędne, w stopniach:
+
+```
+lat = lat0 + dy / 111320
+lon = lon0 + dx / (111320 · cos(lat0))
+```
+
+`lat0`, `lon0` to środek **po zdekodowaniu z 6 B** (nadawca też liczy od zaokrąglonego środka). Wzór jest umową, a nie dokładną geodezją: encoder liczy `dx`, `dy` odwrotnością tego samego wzoru, więc punkt wraca na swoje miejsce z dokładnością zaokrąglenia do 10 m.
 
 ### Punkt: 6 B
 
@@ -50,7 +64,7 @@ Liczby punktów nie przesyłamy, wynika z długości treści. Treść ma co najm
 | 1 | położenie | 3 | bity 23–12: `dx`, bity 11–0: `dy`; każde to **12-bitowa liczba ze znakiem** (U2, `−2048..2047`) w jednostkach **10 m** od środka rejonu; `dx` na wschód, `dy` na północ |
 | 4 | status i godziny | 2 | bitfield niżej |
 
-Nadawca zaokrągla metry do najbliższej wielokrotności 10 m: błąd ≤ 5 m na osi (≤ ~7 m po przekątnej). Zasięg: −20 480…+20 470 m od środka. Rejon w słowniku musi się w tym mieścić.
+Nadawca zaokrągla metry do najbliższej wielokrotności 10 m: błąd ≤ 5 m na osi (≤ ~7 m po przekątnej). Zasięg: −20 480…+20 470 m od środka. Nadawca wybiera środek tak, żeby mieściły się w tym wszystkie punkty rejonu.
 
 Status i godziny (`u16`):
 
@@ -113,20 +127,20 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 1. Ramkę odrzucamy, gdy: ma < 5 B, wersja ≠ `1`, typ ≠ `1`, nr = `0`, liczba = `0`, nr > liczba, albo ramka inna niż ostatnia ma ≠ 136 B danych.
 2. Bufor składania: klucz `(wersja|typ, ID wiadomości, liczba ramek)`, w nim kawałek dla każdego nr (nowszy zastępuje starszy). Bufory bez nowej ramki przez 5 min usuwamy.
 3. Gdy są wszystkie nr `1..liczba`, sklejamy je i wołamy `verify()` (część bezpieczeństwa). Przy `invalid` albo `malformed` czyścimy bufor i czekamy na kolejne powtórzenie.
-4. Po `replayed` nic nie robimy (ten stan już jest). Po `verified` parsujemy treść. Stan rejonu przechowujemy per `(ID klucza, rejon)`. Nowy stan zastępuje bieżący, gdy ma późniejszy czas wydania, a przy równym czasie: wyższe ID wiadomości. Starszy stan ignorujemy (nie pokazujemy).
+4. Po `replayed` nic nie robimy (ten stan już jest). Po `verified` parsujemy treść. Stan rejonu przechowujemy per `(ID klucza, środek rejonu)`. Nowy stan zastępuje bieżący, gdy ma późniejszy czas wydania, a przy równym czasie: wyższe ID wiadomości. Starszy stan ignorujemy (nie pokazujemy).
 5. Po końcu ważności stan rejonu wygasa: alerty i punkty przechodzą do historii.
 
 ## Czas nadania
 
 | Wiadomość | Treść | W eterze | Ramki | Czas |
 |---|---|---|---|---|
-| 1 alert | 6 B | 63 B | 1 | ~3,0 s |
-| 2 alerty + 2 punkty (wektor 2) | 20 B | 77 B | 1 | ~3,4 s |
-| 4 alerty + 20 punktów (wektor 3) | 132 B | 193 B | 2 | ~8,2 s |
+| 1 alert | 10 B | 67 B | 1 | ~3,1 s |
+| 2 alerty + 2 punkty (wektor 2) | 24 B | 81 B | 1 | ~3,6 s |
+| 4 alerty + 20 punktów (wektor 3) | 136 B | 197 B | 2 | ~8,3 s |
 | maks. w 1 ramce | 83 B | 140 B | 1 | ~5,5 s |
 | maks. w 2 ramkach | 219 B | 280 B | 2 | ~11 s |
 
-1 ramka mieści np. 13 punktów bez alertów albo 4 alerty + 11 punktów. 2 ramki: np. 4 alerty + 34 punkty.
+1 ramka mieści np. 12 punktów bez alertów albo 4 alerty + 11 punktów. 2 ramki: np. 4 alerty + 33 punkty.
 
 ## Pola nagłówka objęte podpisem
 
@@ -213,31 +227,35 @@ Oczekiwane wyniki, gdy lista zaufanych kluczy zawiera **tylko** klucz testowy po
 
 Ten sam klucz testowy pod ID `0x00`, czas wydania `0775b0` (`2026-12-06T12:00:00Z`), ważność `04` (60 min), `wersja|typ = 11`. Przy `now = 1796558400` oba dają `verified`.
 
-**Wektor 2:** rejon `0x0102`, bez flag, alerty `0x0401`, `0x0402`, punkty:
+Środek rejonu w obu wektorach: `52.2297°N 21.0122°E` → `4a4841 0ef127`.
+
+**Wektor 2:** bez flag, alerty `0x0401`, `0x0402`, punkty:
 - woda, `dx = +350 m`, `dy = −1200 m` → położenie `023f88`, czynny 8:00–20:00 → `10a0`
 - schron, `dx = −2000 m`, `dy = +4560 m` → położenie `f381c8`, czynny całą dobę → `3ffc`
 
 ```
 ID wiadomości: 0001
-treść (20 B):  0102 00 02 0401 0402 01023f8810a0 05f381c83ffc
-podpis:        923c091173f4e8251b57b196ded9babd0c805dc0af8ae4a0a099f089b42117410ae5456ce2f63625c7bed817179864d0
-ramka 1/1 (77 B):
-11000111010200020401040201023f8810a005f381c83ffc000775b004923c091173f4e8251b57b196ded9babd0c805dc0af8ae4a0a099f089b42117410ae5456ce2f63625c7bed817179864d0
+treść (24 B):  4a48410ef127 00 02 0401 0402 01023f8810a0 05f381c83ffc
+podpis:        98b198b1fbcd2296a4f659a19efa18f67fbfb9ea37736be007276d64485f17e671db552f13c973d068c13d833f2a5be4
+ramka 1/1 (81 B):
+110001114a48410ef12700020401040201023f8810a005f381c83ffc000775b00498b198b1fbcd2296a4f659a19efa18f67fbfb9ea37736be007276d64485f17e671db552f13c973d068c13d833f2a5be4
 ```
 
-**Wektor 3 (2 ramki):** rejon `0x0102`, alerty `0x0401 0x0402 0x0403 0x0803`, 20 punktów, `i = 0..19`: typ `i mod 9 + 1`, `dx = (i − 10) · 730 m`, `dy = (i · 1370 mod 9000) − 4500 m`, czynny całą dobę.
+**Wektor 3 (2 ramki):** alerty `0x0401 0x0402 0x0403 0x0803`, 20 punktów, `i = 0..19`: typ `i mod 9 + 1`, `dx = (i − 10) · 730 m`, `dy = (i · 1370 mod 9000) − 4500 m`, czynny całą dobę.
 
 ```
 ID wiadomości: 0002
-treść (132 B):
-01020004040104020403080301d26e3e3ffc02d6fec73ffc03db8f503ffc04e01fd93ffc05e4a0623ffc06e930eb3ffc07edc1743ffc08f25e793ffc09f6ef023ffc01fb7f8b3ffc020000143ffc0304909d3ffc040921263ffc050db1af3ffc06124eb43ffc0716df3d3ffc081b6fc63ffc091ff04f3ffc012480d83ffc022911613ffc
+treść (136 B):
+4a48410ef1270004040104020403080301d26e3e3ffc02d6fec73ffc03db8f503ffc04e01fd93ffc05e4a0623ffc06e930eb3ffc07edc1743ffc08f25e793ffc09f6ef023ffc01fb7f8b3ffc020000143ffc0304909d3ffc040921263ffc050db1af3ffc06124eb43ffc0716df3d3ffc081b6fc63ffc091ff04f3ffc012480d83ffc022911613ffc
+podpis:
+80ae464a50f97ac7c713e29baeeea7e664e9545b6fada0859230575fb6e8470ba13d1e2335519bd8878d7523e66492fc
 ramka 1/2 (140 B):
-1100021201020004040104020403080301d26e3e3ffc02d6fec73ffc03db8f503ffc04e01fd93ffc05e4a0623ffc06e930eb3ffc07edc1743ffc08f25e793ffc09f6ef023ffc01fb7f8b3ffc020000143ffc0304909d3ffc040921263ffc050db1af3ffc06124eb43ffc0716df3d3ffc081b6fc63ffc091ff04f3ffc012480d83ffc022911613ffc000775b0
-ramka 2/2 (53 B):
-1100022204a91f080d18dc25981c1d885a65aba5a98790d22df7e3f28b2ac3efcc704c9ec8e735dc59a8b6f825f42fb1e896d233f9
+110002124a48410ef1270004040104020403080301d26e3e3ffc02d6fec73ffc03db8f503ffc04e01fd93ffc05e4a0623ffc06e930eb3ffc07edc1743ffc08f25e793ffc09f6ef023ffc01fb7f8b3ffc020000143ffc0304909d3ffc040921263ffc050db1af3ffc06124eb43ffc0716df3d3ffc081b6fc63ffc091ff04f3ffc012480d83ffc022911613ffc
+ramka 2/2 (57 B):
+11000222000775b00480ae464a50f97ac7c713e29baeeea7e664e9545b6fada0859230575fb6e8470ba13d1e2335519bd8878d7523e66492fc
 ```
 
 Oczekiwane przy składaniu wektora 3:
 - ramki w kolejności 2, 1 → ta sama wiadomość, `verified`
 - sama ramka 1 → brak wyniku (czeka na ramkę 2)
-- dane ramki 1 podmienione w nagłówku na `11` (ramka 1 z 1) → inny bufor, sklejony od razu; `verify()` → `unknown_sender` (bajt, który trafia na ID klucza, to `0xfc`); nigdy `verified`
+- dane ramki 1 podmienione w nagłówku na `11` (ramka 1 z 1) → inny bufor, sklejony od razu; `verify()` → `unknown_sender` (bajt, który trafia na ID klucza, to `0x04`); nigdy `verified`
