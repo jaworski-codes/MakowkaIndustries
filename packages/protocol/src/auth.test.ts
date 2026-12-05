@@ -69,7 +69,7 @@ describe('attacks (THREATS.md)', () => {
     }
     for (let bit = 0; bit < 4; bit++) expect(status(V.body, { ...V.header, versionType: 0x11 ^ (1 << bit) })).toBe('invalid');
     for (let bit = 0; bit < 16; bit++) expect(status(V.body, { ...V.header, messageId: 0x1234 ^ (1 << bit) })).toBe('invalid');
-  });
+    }, 30_000); // ~480 BLS verifications, close to vitest's 5 s default
 
   it('T3 replay after expiry (with clock tolerance) → expired', () => {
     expect(status(V.body, V.header, V.issuedAt + 3600 + 300)).toBe('verified');
