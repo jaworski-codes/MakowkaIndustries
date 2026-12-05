@@ -1,0 +1,23 @@
+appId: pl.fala.console
+productName: Fala Konsola
+directories:
+  output: dist
+  buildResources: resources
+files:
+  - out/**
+  - package.json
+extraResources:
+  - from: resources/map
+    to: map
+    filter:
+      - '**/*'
+mac:
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+    - target: zip
+      arch: [arm64, x64]
+  category: public.app-category.utilities
+  identity: null
+win:
+  target: nsis
