@@ -80,15 +80,18 @@ export class Receiver {
   }
 }
 
+export const MAX_POSITION_AGE_S = 30 * 60;
+
+export interface PhonePosition extends LatLon {
+  fixedAt: number; // unix seconds; current GPS fix or the last persisted one
+}
+
 /**
- * Alarm (colour, sound, vibration) only for a fresh verified state whose alert radius contains the phone.
- * No position → no alarm (BHL-72, decision A).
+ * SPEC "Zasięg alertów": alarm only for a fresh verified state with alerts, never for a drill.
+ * A position older than 30 min counts as none; then R = 0 alarms and R > 0 does not.
  */
-export function shouldAlarm(r: ReceivedState, phone: LatLon | undefined): boolean {
-  return (
-    r.order === 'newer' &&
-    r.state.alerts.length > 0 &&
-    phone !== undefined &&
-    isWithinAlertRadius(r.state.center, r.state.alertRadius, phone)
-  );
+export function shouldAlarm(r: ReceivedState, phone: PhonePosition | undefined, now: number): boolean {
+  if (r.order !== 'newer' || r.state.alerts.length === 0 || r.state.drill) return false;
+  if (phone === undefined || now - phone.fixedAt >= MAX_POSITION_AGE_S) return r.state.alertRadius === 0;
+  return isWithinAlertRadius(r.state.center, r.state.alertRadius, phone);
 }

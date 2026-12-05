@@ -302,23 +302,45 @@ describe('receiver', () => {
 });
 
 describe('shouldAlarm', () => {
-  const got = (order: 'newer' | 'same', alertRadius = 0, alerts = [0x0302]): ReceivedState => ({
+  const got = (
+    order: 'newer' | 'same',
+    alertRadius = 0,
+    alerts = [0x0302],
+    drill = false,
+  ): ReceivedState => ({
     order,
     regionKey: 'k',
     keyId: 0,
     messageId: 1,
     issuedAt: NOW,
     validUntil: NOW + 3600,
-    state: { ...decodeState(fromHex(TEST_VECTORS.v4.content))!, alertRadius, alerts },
+    state: { ...decodeState(fromHex(TEST_VECTORS.v4.content))!, alertRadius, alerts, drill },
   });
-  const krakow = { lat: 50.0647, lon: 19.945 };
+  const here = { ...TEST_CENTER, fixedAt: NOW };
+  const krakow = { lat: 50.0647, lon: 19.945, fixedAt: NOW };
 
   it('only for a fresh state, with alerts, with the phone inside the radius', () => {
-    expect(shouldAlarm(got('newer'), TEST_CENTER)).toBe(true);
-    expect(shouldAlarm(got('same'), TEST_CENTER)).toBe(false);
-    expect(shouldAlarm(got('newer'), undefined)).toBe(false);
-    expect(shouldAlarm(got('newer'), krakow)).toBe(false);
-    expect(shouldAlarm(got('newer', 110), krakow)).toBe(true);
-    expect(shouldAlarm(got('newer', 0, []), TEST_CENTER)).toBe(false);
+    expect(shouldAlarm(got('newer'), here, NOW)).toBe(true);
+    expect(shouldAlarm(got('same'), here, NOW)).toBe(false);
+    expect(shouldAlarm(got('newer'), krakow, NOW)).toBe(false);
+    expect(shouldAlarm(got('newer', 110), krakow, NOW)).toBe(true);
+    expect(shouldAlarm(got('newer', 0, []), here, NOW)).toBe(false);
+  });
+
+  it('no position: R = 0 alarms, R > 0 does not', () => {
+    expect(shouldAlarm(got('newer', 0), undefined, NOW)).toBe(true);
+    expect(shouldAlarm(got('newer', 1), undefined, NOW)).toBe(false);
+  });
+
+  it('a position 30 min old or more counts as none', () => {
+    const at = (age: number) => ({ ...krakow, fixedAt: NOW - age });
+    expect(shouldAlarm(got('newer', 0), at(29 * 60), NOW)).toBe(false);
+    expect(shouldAlarm(got('newer', 0), at(30 * 60), NOW)).toBe(true);
+    expect(shouldAlarm(got('newer', 110), at(30 * 60), NOW)).toBe(false);
+  });
+
+  it('a drill never alarms', () => {
+    expect(shouldAlarm(got('newer', 0, [0x0302], true), here, NOW)).toBe(false);
+    expect(shouldAlarm(got('newer', 0, [0x0302], true), undefined, NOW)).toBe(false);
   });
 });
