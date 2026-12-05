@@ -158,7 +158,7 @@ Obrona:
 - Znacznik i bieżący stan zostają **po restarcie aplikacji**, bo są zapisane na dysku. Wiadomość równa znacznikowi (ta sama, którą encoder powtarza w pętli) przywraca stan bez ponownego alarmu.
 - UI pokazuje czas wydania stanu („stan na 12:00”), żeby nieaktualny stan nie wyglądał na bieżący.
 
-Reguła jest w SPEC, „Odbiór” krok 4 (PR #15). Porównanie ze znacznikiem jest logiką protokołu, więc implementacja i test T13 są w `packages/protocol`, a aplikacja tylko przechowuje znacznik. Zostaje okno dla telefonu, który nowszej wiadomości jeszcze nie słyszał, najwyżej na czas ważności (domyślnie 60 min).
+Reguła jest w SPEC, „Odbiór” krok 4 (PR #15). Porównanie ze znacznikiem jest logiką protokołu, więc implementacja i test T13 są w `packages/protocol`, a aplikacja tylko przechowuje znacznik. Zostaje okno dla telefonu, który nowszej wiadomości jeszcze nie słyszał, najwyżej do końca ważności starszej wiadomości + 5 min tolerancji (domyślnie ok. 65 min).
 
 ## 9. Klucze i kto je ma
 
@@ -193,7 +193,7 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 
 - **Wyciek klucza prywatnego:** kto ma klucz, ten podpisze wszystko. Obrona to szyfrowanie pliku i odwołania (poza MVP).
 - **Zagłuszanie:** fizyki nie obejdziemy. Komunikat po prostu nie dotrze, ale też nie da fałszywego alarmu. Ten sam skutek ma wstrzykiwanie śmieciowych ramek do składania (T14).
-- **Zdjęcie alarmu starszym stanem (T13):** to jedyny atak, który daje więcej niż brak odbioru, czyli zweryfikowany, ale nieaktualny stan. Ograniczamy go do telefonów, które nie słyszały nowszej wiadomości, i do czasu ważności (rozdział 8).
+- **Zdjęcie alarmu starszym stanem (T13):** to jedyny atak bez wycieku klucza i bez błędu nadawcy, który daje więcej niż brak odbioru, czyli zweryfikowany, ale nieaktualny stan. Ograniczamy go do telefonów, które nie słyszały nowszej wiadomości, i do czasu ważności (rozdział 8).
 - **Fałszywa aplikacja z podmienioną listą kluczy:** to poza protokołem, chroni przed tym dystrybucja aplikacji.
 - **Poufność:** komunikaty są publiczne z natury, więc nic nie szyfrujemy. Gwarantujemy autentyczność, nie tajność.
 - **Zły zegar telefonu (ponad ±5 min):** prawdziwy komunikat dostanie `invalid` albo `expired`. To błąd w bezpieczną stronę, bo nie wywoła alarmu, ale też niczego nie pokaże.
