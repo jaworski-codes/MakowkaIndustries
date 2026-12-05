@@ -69,13 +69,18 @@ Alerty mogą obejmować większy obszar niż punkty, np. alarm powietrzny dla ca
 
 Odległość telefonu od środka: po kole wielkim (haversine, promień Ziemi 6371 km). Aplikacja:
 
-- **Alarm** (kolor, dźwięk, wibracja) tylko wtedy, gdy wiadomość ma `verified` **i** pozycja telefonu leży w promieniu.
-- **Pozycja telefonu:** bieżąca z GPS, a bez niej ostatnia znana, jeśli ma **< 30 min** (aplikacja zapisuje ją trwale razem z czasem). Starsza pozycja liczy się jak jej brak, bo telefon mógł się w tym czasie przemieścić. GPS działa bez internetu, ale w budynku często nie ma fixu.
-- Telefon nie zna pozycji (żadnej albo tylko starszą niż 30 min):
-  - `R = 0`: **alarm**. Wiadomość lokalna usłyszana z głośnika oznacza, że telefon jest blisko, a cichy alert ewakuacji jest gorszy od alarmu na wyrost.
-  - `R > 0`: komunikat pokazany bez alarmu, z obszarem zaznaczonym na mapie, żeby radio ogólnopolskie nie dało alarmu dla innego miasta.
-- Telefon poza promieniem: komunikat bez alarmu, jako informacja o innym obszarze.
-- Bit **ĆWICZENIA** ustawiony: nigdy alarmu, niezależnie od pozycji i `R`. Komunikat pokazany z wyraźną etykietą „ĆWICZENIA”, bez dźwięku i wibracji. Bit jest podpisany, więc nikt nie zamieni ćwiczeń w prawdziwy alarm ani odwrotnie.
+**Alarm** (kolor, dźwięk, wibracja) włącza się **wtedy i tylko wtedy**, gdy:
+
+```
+verified  ∧  ¬ĆWICZENIA  ∧  ( pozycja w promieniu  ∨  (brak pozycji ∧ R = 0) )
+```
+
+W każdym innym przypadku komunikat jest pokazany bez alarmu. Objaśnienia:
+
+- **Pozycja telefonu:** bieżąca z GPS, a bez niej ostatnia znana, jeśli ma **< 30 min** (aplikacja zapisuje ją trwale razem z czasem). Starsza pozycja = brak pozycji, bo telefon mógł się przemieścić. GPS działa bez internetu, ale w budynku często nie ma fixu.
+- **Brak pozycji i `R = 0`:** wiadomość lokalna usłyszana z głośnika oznacza, że telefon jest blisko, a cichy alert ewakuacji jest gorszy od alarmu na wyrost. Przy `R > 0` brak pozycji nie daje alarmu, żeby radio ogólnopolskie nie dzwoniło dla innego miasta. Obszar jest wtedy zaznaczony na mapie.
+- **Poza promieniem:** komunikat jako informacja o innym obszarze.
+- **ĆWICZENIA:** komunikat z wyraźną etykietą „ĆWICZENIA”, bez dźwięku i wibracji. Bit jest podpisany, więc nikt nie zamieni ćwiczeń w prawdziwy alarm ani odwrotnie.
 
 ### Strefa: 3 + 3 × `k` B
 
@@ -155,7 +160,7 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 - **Jedna wiadomość na rejon** ze wszystkimi aktywnymi alertami i punktami. Nie dzielimy stanu rejonu na kilka wiadomości: każda nowsza zastępuje całość.
 - Wiadomość nadajemy **w pętli** (ramki `1..n`, potem od nowa) z identycznymi bajtami, dopóki stan się nie zmieni. Odbiorca składa ramki z różnych powtórzeń, więc przy ~6% strat na ramkę 2 pełne powtórzenia dają ≥ 99% odbioru.
 - **ID wiadomości z licznika** (`+1` przy każdej nowo podpisanej wiadomości, `u16` z zawinięciem), a nie losowe. Licznik przeżywa restart encodera. **Jeden licznik na klucz:** danym kluczem podpisuje tylko jeden encoder, inaczej dwa encodery mogą wydać to samo ID w tej samej minucie.
-- **Czas wydania nigdy się nie cofa:** encoder zapisuje trwale ostatni czas wydania razem z licznikiem i podpisuje z `czas wydania = max(teraz, ostatni czas wydania)`. Bez tego cofnięcie zegara laptopa (korekta, reset po restarcie) sprawia, że telefony po cichu odrzucają każdą nową wiadomość jako „starszą” (krok 4 „Odbioru”), dopóki zegar nie dogoni starego czasu. W tej samej minucie wiadomość i tak jest nowsza dzięki wyższemu ID z licznika. Gdy `teraz < ostatni czas wydania`, encoder ostrzega operatora.
+- **Czas wydania nigdy się nie cofa:** encoder zapisuje trwale ostatni czas wydania razem z licznikiem i podpisuje z `czas wydania = max(teraz, ostatni czas wydania)`, ale tylko w granicy tolerancji: gdy `ostatni czas wydania − teraz > 300 s`, encoder **odmawia podpisu**. Operator poprawia zegar albo świadomie kasuje zapisany czas (telefony zignorują wtedy wiadomości, dopóki nie miną starego znacznika). Bez tego limitu duży błąd zegara po cichu blokuje nadawanie: wiadomości z przyszłości dają `invalid`, a przypięte do starej minuty szybko `expired`. Bez tego cofnięcie zegara laptopa (korekta, reset po restarcie) sprawia, że telefony po cichu odrzucają każdą nową wiadomość jako „starszą” (krok 4 „Odbioru”), dopóki zegar nie dogoni starego czasu. W tej samej minucie wiadomość i tak jest nowsza dzięki wyższemu ID z licznika. Gdy `teraz < ostatni czas wydania`, encoder ostrzega operatora.
 - Kilka rejonów: ich wiadomości nadajemy po kolei w jednej pętli (rejon A ramki `1..n`, rejon B ramki `1..m`, …).
 - Wiadomość z `R > 5` (zasięg ponad 20 km) wplatamy w pętlę **po każdej** wiadomości rejonowej, żeby słuchacz nie czekał na nią przez cały cykl. Przy wielu rejonach (radio ogólnopolskie) nadajemy tylko rejony objęte kryzysem: każdy to ≥ ~3 s cyklu.
 - Nowa wiadomość (nowe ID, nowy czas wydania, nowy podpis) powstaje, gdy zmienia się stan albo zostaje < 15 min ważności. Domyślna ważność: 60 min.
@@ -170,7 +175,7 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
    - **równa** znacznikowi: to ta sama wiadomość, np. po restarcie aplikacji, gdy `seen` jest pusty. Nic nie robimy: stan jest już wczytany z pamięci trwałej, a jeśli wygasł (krok 5), zostaje wygasły. Bez alarmu;
    - **starsza**: ignorujemy, bo to cofnięcie stanu (THREATS T13).
 
-   Znacznik i bieżący stan są zapisane trwale, więc przeżywają restart aplikacji. Znacznik zostaje też po wygaśnięciu stanu (krok 5). Aplikacja pokazuje czas wydania bieżącego stanu (np. „stan na 12:00”).
+   Znacznik i bieżący stan są zapisane trwale **razem, w jednym zapisie** (inaczej awaria między zapisami zostawi znacznik przed stanem i bieżąca wiadomość będzie ignorowana jako „równa”), więc przeżywają restart aplikacji. Znacznik zostaje też po wygaśnięciu stanu (krok 5). Aplikacja pokazuje czas wydania bieżącego stanu (np. „stan na 12:00”).
 
    API w `packages/protocol` (BHL-58): `compareToMarker(marker: { issuedAt, messageId } | undefined, received: { issuedAt, messageId }) → 'newer' | 'same' | 'older'`, gdzie `issuedAt` to sekundy unix jak w `VerifyResult`, a `messageId` pochodzi z nagłówka ramki. Składanie ramek i to porównanie to logika protokołu, więc ich testy (T9, T13) są w `packages/protocol`. Aplikacja tylko przechowuje znacznik i stan.
 5. Po końcu ważności stan rejonu wygasa: alerty i punkty przechodzą do historii.
