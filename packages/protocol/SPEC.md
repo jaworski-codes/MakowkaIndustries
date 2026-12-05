@@ -70,7 +70,10 @@ Alerty mogą obejmować większy obszar niż punkty, np. alarm powietrzny dla ca
 Odległość telefonu od środka: po kole wielkim (haversine, promień Ziemi 6371 km). Aplikacja:
 
 - **Alarm** (kolor, dźwięk, wibracja) tylko wtedy, gdy wiadomość ma `verified` **i** pozycja telefonu leży w promieniu.
-- Brak pozycji (GPS działa bez internetu, ale może nie mieć fixu): komunikat pokazany bez alarmu, z obszarem zaznaczonym na mapie.
+- **Pozycja telefonu:** bieżąca z GPS, a bez niej ostatnia znana (aplikacja zapisuje ją trwale). GPS działa bez internetu, ale w budynku często nie ma fixu.
+- Telefon nie zna żadnej pozycji:
+  - `R = 0`: **alarm**. Wiadomość lokalna usłyszana z głośnika oznacza, że telefon jest blisko, a cichy alert ewakuacji jest gorszy od alarmu na wyrost.
+  - `R > 0`: komunikat pokazany bez alarmu, z obszarem zaznaczonym na mapie, żeby radio ogólnopolskie nie dało alarmu dla innego miasta.
 - Telefon poza promieniem: komunikat bez alarmu, jako informacja o innym obszarze.
 
 ### Strefa: 3 + 3 × `k` B
