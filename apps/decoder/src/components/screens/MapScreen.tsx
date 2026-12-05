@@ -1,5 +1,10 @@
-import { EmptyState } from '../molecules/EmptyState';
+import { mockPoints } from '../../data/points';
+import { PointsMap } from '../organisms/PointsMap';
 
-export function MapScreen() {
-  return <EmptyState title="Mapa" description="Tu będzie mapa z punktami z odebranych komunikatów." />;
+type Props = {
+  onOpenSchedule: () => void;
+};
+
+export function MapScreen({ onOpenSchedule }: Props) {
+  return <PointsMap points={mockPoints} onOpenSchedule={onOpenSchedule} />;
 }

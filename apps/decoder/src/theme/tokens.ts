@@ -29,12 +29,26 @@ export const severityColors = {
   safe: '#4DB546',
 } as const;
 
+export const mapColors = {
+  void: '#10161B',
+  land: '#1D262D',
+  landAlt: '#1F2930',
+  building: '#212C34',
+  park: '#17302A',
+  water: '#163847',
+  waterEdge: '#1B4A5C',
+  road: '#2A353E',
+  roadMajor: '#36434E',
+  boundary: '#5A6B78',
+} as const;
+
 export const fontSizes = {
   caption: 12,
   small: 13,
   body: 14,
   bodyLarge: 15,
   title: 17,
+  headline: 21,
   logo: 23,
 } as const;
 
