@@ -8,3 +8,7 @@ npm test                             # testy packages/protocol
 npm run typecheck                    # wszystkie paczki
 npm run ios:device -w @fala/decoder  # build przez Xcode i instalacja na iPhonie z kabla
 ```
+
+Pierwsze uruchomienie na iPhonie: Apple ID zalogowane w Xcode, na iPhonie Developer Mode
+(Ustawienia → Prywatność i ochrona), po instalacji zaufaj certyfikatowi (Ustawienia → Ogólne →
+VPN i urządzenia zarządzane). iPhone i Mac w tej samej sieci Wi‑Fi (Metro na porcie 8081).
