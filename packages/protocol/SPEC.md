@@ -150,7 +150,7 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 - Modem: ggwave **`audible-fastest`**, jedna ramka na transmisję, **przerwa 0,1 s** między ramkami.
 - **Jedna wiadomość na rejon** ze wszystkimi aktywnymi alertami i punktami. Nie dzielimy stanu rejonu na kilka wiadomości: każda nowsza zastępuje całość.
 - Wiadomość nadajemy **w pętli** (ramki `1..n`, potem od nowa) z identycznymi bajtami, dopóki stan się nie zmieni. Odbiorca składa ramki z różnych powtórzeń, więc przy ~6% strat na ramkę 2 pełne powtórzenia dają ≥ 99% odbioru.
-- **ID wiadomości z licznika** (`+1` przy każdej nowo podpisanej wiadomości, `u16` z zawinięciem), a nie losowe. Licznik przeżywa restart encodera.
+- **ID wiadomości z licznika** (`+1` przy każdej nowo podpisanej wiadomości, `u16` z zawinięciem), a nie losowe. Licznik przeżywa restart encodera. **Jeden licznik na klucz:** danym kluczem podpisuje tylko jeden encoder, inaczej dwa encodery mogą wydać to samo ID w tej samej minucie.
 - Kilka rejonów: ich wiadomości nadajemy po kolei w jednej pętli (rejon A ramki `1..n`, rejon B ramki `1..m`, …).
 - Wiadomość z `R > 5` (zasięg ponad 20 km) wplatamy w pętlę **po każdej** wiadomości rejonowej, żeby słuchacz nie czekał na nią przez cały cykl. Przy wielu rejonach (radio ogólnopolskie) nadajemy tylko rejony objęte kryzysem: każdy to ≥ ~3 s cyklu.
 - Nowa wiadomość (nowe ID, nowy czas wydania, nowy podpis) powstaje, gdy zmienia się stan albo zostaje < 15 min ważności. Domyślna ważność: 60 min.
@@ -161,6 +161,9 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 2. Bufor składania: klucz `(wersja|typ, ID wiadomości, liczba ramek)`, w nim kawałek dla każdego nr (nowszy zastępuje starszy). Bufory bez nowej ramki przez 5 min usuwamy.
 3. Gdy są wszystkie nr `1..liczba`, sklejamy je i wołamy `verify()` (część bezpieczeństwa). Przy `invalid` albo `malformed` czyścimy bufor i czekamy na kolejne powtórzenie.
 4. Po `replayed` nic nie robimy (ten stan już jest). Po `verified` parsujemy treść. Stan rejonu przechowujemy per `(ID klucza, środek rejonu)`. Nowy stan zastępuje bieżący, gdy ma późniejszy czas wydania, a przy równym czasie: wyższe ID wiadomości. Starszy stan ignorujemy (nie pokazujemy).
+   - Porównujemy ze **znacznikiem** najnowszego przyjętego `(czas wydania, ID wiadomości)` dla pary `(ID klucza, środek rejonu)`, a nie tylko z pokazywanym stanem. Znacznik zostaje po wygaśnięciu stanu (krok 5) i jest zapisany trwale, więc przeżywa restart aplikacji. Bez tego da się cofnąć stan powtórką starszej, wciąż ważnej wiadomości (THREATS T13).
+   - Aplikacja pokazuje czas wydania bieżącego stanu (np. „stan na 12:00”).
+   - Porównanie ze znacznikiem i składanie ramek to logika protokołu: implementacja i testy (T9, T13) są w `packages/protocol`, a aplikacja tylko przechowuje znacznik.
 5. Po końcu ważności stan rejonu wygasa: alerty i punkty przechodzą do historii.
 
 ## Czas nadania
@@ -208,7 +211,7 @@ DST    = "FALA1_BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_"
 - Schemat: BLS w wariancie *minimal-signature-size* (draft-irtf-cfrg-bls-signature), implementacja `@noble/curves` (`bls12_381.shortSignatures`). Klucz prywatny ma 32 B, a klucz publiczny 96 B (G2). Klucz publiczny siedzi w aplikacji i nie leci w sygnale.
 - DST z `FALA1` oddziela domenę: podpis Fali nie przejdzie w innym protokole ani w innej wersji i odwrotnie (T5).
 - Podpis jest deterministyczny, więc każde powtórzenie nadania ma identyczne bajty.
-- **Wymóg dla nadawcy:** dwa różne komunikaty z tego samego klucza i z tej samej minuty muszą mieć różne ID wiadomości. Inaczej odbiorca uzna drugi za `replayed` (krok 6 weryfikacji). Losowe 16-bitowe ID daje kolizję z prawdopodobieństwem 1/65536 na parę komunikatów z jednej minuty.
+- **Wymóg dla nadawcy:** dwa różne komunikaty z tego samego klucza i z tej samej minuty muszą mieć różne ID wiadomości. Inaczej odbiorca uzna drugi za `replayed` (krok 6 weryfikacji). Encoder bierze ID z licznika (sekcja „Nadawanie”), co spełnia ten wymóg, o ile kluczem podpisuje jeden encoder.
 - **Numery ramek nie są podpisane.** Dzięki temu da się składać wiadomość z ramek z różnych powtórzeń nadania. Zmiana numeru daje najwyżej błąd składania, nigdy fałszywy komunikat.
 
 API: `sign(header, content, { keyId, issuedAt, validMinutes }, secretKey) → treść ‖ stopka`. `issuedAt` jest obcinane do pełnej minuty, `validMinutes` zaokrąglane w górę do 15 min. Dla pustej treści i pól spoza zakresu (`versionType` poza bajtem, `messageId` poza `0..65535`, `validMinutes` niecałkowite lub poza `1..3825`) rzuca `RangeError`, bo to błąd po stronie nadawcy, a nie bajty z mikrofonu.
