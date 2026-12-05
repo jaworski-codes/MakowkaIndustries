@@ -151,6 +151,7 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 - **Jedna wiadomość na rejon** ze wszystkimi aktywnymi alertami i punktami. Nie dzielimy stanu rejonu na kilka wiadomości: każda nowsza zastępuje całość.
 - Wiadomość nadajemy **w pętli** (ramki `1..n`, potem od nowa) z identycznymi bajtami, dopóki stan się nie zmieni. Odbiorca składa ramki z różnych powtórzeń, więc przy ~6% strat na ramkę 2 pełne powtórzenia dają ≥ 99% odbioru.
 - **ID wiadomości z licznika** (`+1` przy każdej nowo podpisanej wiadomości, `u16` z zawinięciem), a nie losowe. Licznik przeżywa restart encodera. **Jeden licznik na klucz:** danym kluczem podpisuje tylko jeden encoder, inaczej dwa encodery mogą wydać to samo ID w tej samej minucie.
+- **Czas wydania nigdy się nie cofa:** encoder zapisuje trwale ostatni czas wydania razem z licznikiem i podpisuje z `czas wydania = max(teraz, ostatni czas wydania)`. Bez tego cofnięcie zegara laptopa (korekta, reset po restarcie) sprawia, że telefony po cichu odrzucają każdą nową wiadomość jako „starszą” (krok 4 „Odbioru”), dopóki zegar nie dogoni starego czasu. W tej samej minucie wiadomość i tak jest nowsza dzięki wyższemu ID z licznika. Gdy `teraz < ostatni czas wydania`, encoder ostrzega operatora.
 - Kilka rejonów: ich wiadomości nadajemy po kolei w jednej pętli (rejon A ramki `1..n`, rejon B ramki `1..m`, …).
 - Wiadomość z `R > 5` (zasięg ponad 20 km) wplatamy w pętlę **po każdej** wiadomości rejonowej, żeby słuchacz nie czekał na nią przez cały cykl. Przy wielu rejonach (radio ogólnopolskie) nadajemy tylko rejony objęte kryzysem: każdy to ≥ ~3 s cyklu.
 - Nowa wiadomość (nowe ID, nowy czas wydania, nowy podpis) powstaje, gdy zmienia się stan albo zostaje < 15 min ważności. Domyślna ważność: 60 min.
@@ -162,12 +163,12 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 3. Gdy są wszystkie nr `1..liczba`, sklejamy je i wołamy `verify()` (część bezpieczeństwa). Przy `invalid` albo `malformed` czyścimy bufor i czekamy na kolejne powtórzenie.
 4. Po `replayed` nic nie robimy (ten stan już jest). Po `verified` parsujemy treść. Błędna treść (sekcja „Treść typu 1”): wiadomość ignorujemy w całości, znacznik się nie zmienia. Poprawną treść porównujemy przez `(czas wydania, ID wiadomości)` ze **znacznikiem**, czyli najnowszą kiedykolwiek przyjętą wiadomością dla pary `(ID klucza, środek rejonu)`:
    - **nowsza** (późniejszy czas wydania, a przy równym czasie wyższe ID wiadomości) albo brak znacznika: stan zastępuje bieżący, znacznik się przesuwa, alarm według sekcji „Zasięg alertów”;
-   - **równa** znacznikowi: to ta sama wiadomość, np. po restarcie aplikacji, gdy `seen` jest pusty. Jeśli jej stan nie jest pokazany, pokazujemy go **bez alarmu**. Poza tym nic;
+   - **równa** znacznikowi: to ta sama wiadomość, np. po restarcie aplikacji, gdy `seen` jest pusty. Nic nie robimy: stan jest już wczytany z pamięci trwałej, a jeśli wygasł (krok 5), zostaje wygasły. Bez alarmu;
    - **starsza**: ignorujemy, bo to cofnięcie stanu (THREATS T13).
 
    Znacznik i bieżący stan są zapisane trwale, więc przeżywają restart aplikacji. Znacznik zostaje też po wygaśnięciu stanu (krok 5). Aplikacja pokazuje czas wydania bieżącego stanu (np. „stan na 12:00”).
 
-   API w `packages/protocol` (BHL-58): `compareToMarker(marker: { issuedAt, messageId } | undefined, received: { issuedAt, messageId }) → 'newer' | 'same' | 'older'`. Składanie ramek i to porównanie to logika protokołu, więc ich testy (T9, T13) są w `packages/protocol`. Aplikacja tylko przechowuje znacznik i stan.
+   API w `packages/protocol` (BHL-58): `compareToMarker(marker: { issuedAt, messageId } | undefined, received: { issuedAt, messageId }) → 'newer' | 'same' | 'older'`, gdzie `issuedAt` to sekundy unix jak w `VerifyResult`, a `messageId` pochodzi z nagłówka ramki. Składanie ramek i to porównanie to logika protokołu, więc ich testy (T9, T13) są w `packages/protocol`. Aplikacja tylko przechowuje znacznik i stan.
 5. Po końcu ważności stan rejonu wygasa: alerty i punkty przechodzą do historii.
 
 ## Czas nadania
