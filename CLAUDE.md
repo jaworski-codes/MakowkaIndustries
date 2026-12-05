@@ -26,8 +26,8 @@ Zasady dla każdego agenta w tym repo. Jak coś tu jest sprzeczne z poleceniem o
 |---|---|
 | Twój obszar z `PODZIAL.md` | swoją osobę (w czacie) |
 | Obszar innej osoby | tę osobę (komentarz w jej tickecie w Linearze) |
-| Kontrakt (`SPEC.md`, w tym pola podpisu) | właściciela danej części kontraktu z `PODZIAL.md` (ticket z labelką `decision`) |
-| Model zaufania i klucze, nowa zależność, zmiana struktury katalogów, cięcie/zmiana scope'u | cały zespół (ticket z labelką `decision`) |
+| Kontrakt (`SPEC.md`, w tym pola podpisu) | właściciela danej części kontraktu z `PODZIAL.md` (przez swoją osobę w czacie; akceptacja w PR) |
+| Model zaufania i klucze, nowa zależność, zmiana struktury katalogów, cięcie/zmiana scope'u | swoją osobę w czacie (ona uzgadnia z zespołem) |
 
 Pytanie zawsze ma format:
 ```
@@ -36,7 +36,7 @@ Opcje: A) ... B) ... (C) ...)
 Rekomenduję: X, bo <jedno zdanie>
 Blokuje: <co stoi, dopóki nie ma odpowiedzi>
 ```
-Odpowiedzi w Linearze nie zobaczysz sam. Po zadaniu pytania napisz swojej osobie w czacie, że czekasz na BHL-xxx, i bierz inne zadanie albo się zatrzymaj. Zanim wrócisz do tematu, przeczytaj komentarze w tickecie.
+Ticket z labelką `decision` nie jest wymagany. Jeśli pytanie trafiło do Linearu, odpowiedzi nie zobaczysz sam: napisz swojej osobie w czacie, że czekasz na BHL-xxx, i bierz inne zadanie albo się zatrzymaj.
 
 ## 3. Nowy feature
 
@@ -130,7 +130,7 @@ Każdy PR sprawdza agent, który go NIE pisał (osobna sesja: `/review-pr <nr>`,
 ## 9. Dokumentacja i stack
 
 - Dokumentacja w repo jest krótka: `README.md` (jak odpalić, max 15 linijek). Decyzje nie trafiają do gita.
-- **Decyzje:** dyskusja toczy się w tickecie z labelką `decision` w Linearze. Po rozstrzygnięciu dodajesz w tym tickecie komentarz zaczynający się od `Decyzja:` (max 5 linijek: co, dlaczego, odrzucone opcje). Nie tworzysz plików w `docs/decisions/` ani nie commitujesz decyzji. **Wyjątek:** `packages/protocol/SECURITY.md` trzyma uzasadnienia decyzji bezpieczeństwa i tabelę ich historii. Każdy wiersz linkuje ticket albo PR, a dyskusja dalej toczy się w Linearze (BHL-77). Żeby poznać wcześniejsze ustalenia, czytasz komentarze w ticketach z labelką `decision`.
+- **Decyzje:** zapadają w czacie z osobą, dla której pracujesz. Ticket z labelką `decision` i komentarz `Decyzja:` są opcjonalne: nie twórz ich bez prośby i nie traktuj ich braku jako blokera. Nie tworzysz plików w `docs/decisions/` ani nie commitujesz decyzji. **Wyjątek:** `packages/protocol/SECURITY.md` trzyma uzasadnienia decyzji bezpieczeństwa i tabelę ich historii. Każdy wiersz linkuje ticket albo PR (BHL-77). Istniejące komentarze `Decyzja:` w Linearze nadal obowiązują.
 - Komentarze w kodzie ograniczasz do minimum: tylko w kluczowych i naprawdę skomplikowanych miejscach (np. układ bajtów, kryptografia, obejście błędu biblioteki). Nie opisujesz w nich, co robi kod. Działanie systemu opisuje dokumentacja, nie komentarze.
 
 **Stack / komendy** (z roota repo, po `npm install`; lint = typecheck, ESLint dojdzie osobnym ticketem):
