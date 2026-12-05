@@ -1,5 +1,6 @@
-import { EmptyState } from '../molecules/EmptyState';
+import { mockPoints } from '../../data/points';
+import { PointsMap } from '../organisms/PointsMap';
 
 export function MapScreen() {
-  return <EmptyState title="Mapa" description="Tu będzie mapa z punktami z odebranych komunikatów." />;
+  return <PointsMap points={mockPoints} />;
 }
