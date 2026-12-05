@@ -4,7 +4,7 @@ Zasady dla każdego agenta w tym repo. Jak coś tu jest sprzeczne z poleceniem o
 
 ## 0. Kim jesteś
 
-- Dla kogo pracujesz, masz zapisane w `CLAUDE.local.md` (gitignored), np. `Pracuję dla: Łukasz (BE)`. Jeśli tego pliku nie ma, zapytaj na starcie.
+- Dla kogo pracujesz, masz zapisane w `CLAUDE.local.md` (gitignored), np. `Pracuję dla: Łukasz (DEC)`. Jeśli tego pliku nie ma, zapytaj na starcie.
 - Kto za co odpowiada, jest w `PODZIAL.md`. Przeczytaj go przed pierwszym zadaniem.
 - Stack i komendy: patrz sekcja 9. Jeśli jest pusta, zapytaj, zanim zaczniesz pisać kod.
 
@@ -26,7 +26,7 @@ Zasady dla każdego agenta w tym repo. Jak coś tu jest sprzeczne z poleceniem o
 |---|---|
 | Twój obszar z `PODZIAL.md` | swoją osobę (w czacie) |
 | Obszar innej osoby | tę osobę (komentarz w jej tickecie w Linearze) |
-| Kontrakt API, schemat DB, nowa zależność, zmiana struktury katalogów, cięcie/zmiana scope'u | cały zespół (ticket z labelką `decision`) |
+| Kontrakt (`SPEC.md`, w tym pola podpisu), model zaufania i klucze, nowa zależność, zmiana struktury katalogów, cięcie/zmiana scope'u | cały zespół (ticket z labelką `decision`) |
 
 Pytanie zawsze ma format:
 ```
@@ -50,7 +50,7 @@ Propozycja: <rozwiązanie> (alternatywa: <...>)
 ```
 **Konflikty gitowe przy rebase/merge:**
 - **Trywialne rozwiązujesz sam:** importy, lockfile (regenerujesz komendą, nie edytujesz ręcznie), formatowanie, zmiany obok siebie, które się nie nakładają (obie wersje zostają). Potem odpalasz testy i lint, a w opisie PR dopisujesz linijkę `Resolved conflicts: <pliki>, <jak>`.
-- **Nietrywialne nie rozwiązujesz:** chodzi o tę samą logikę zmienioną na dwa sposoby, kontrakt API, schemat DB albo migracje. Wtedy dajesz format powyżej i pytasz właściciela kodu (sekcja 2).
+- **Nietrywialne nie rozwiązujesz:** chodzi o tę samą logikę zmienioną na dwa sposoby, kontrakt (`SPEC.md`), weryfikację podpisu albo `THREATS.md`. Wtedy dajesz format powyżej i pytasz właściciela kodu (sekcja 2).
 - Jeśli nie masz pewności, czy konflikt jest trywialny, to znaczy, że nie jest.
 
 ## 5. Szczerość
@@ -66,9 +66,9 @@ Propozycja: <rozwiązanie> (alternatywa: <...>)
 **Język:** kod (nazwy, komentarze), commity, tytuły PR i nazwy branchy piszesz po angielsku.
 
 **Commity:** `[SCOPE][BHL-123]: description in imperative mood`
-- SCOPE to jedno z: `FE`, `BE`, `INFRA`, `DOCS`, `TEST`
-- Commit dotyka jednego scope'u. Zmiana FE+BE to dwa commity.
-- Przykład: `[BE][BHL-42]: add POST /alerts endpoint`
+- SCOPE to jedno z: `PROTO` (`packages/protocol`), `ENC` (`apps/encoder`), `DEC` (`apps/decoder`), `INFRA`, `DOCS`, `TEST`
+- Commit dotyka jednego scope'u. Zmiana PROTO+DEC to dwa commity.
+- Przykład: `[PROTO][BHL-24]: add frame encoder`
 
 **PR:**
 - Tytuł: `[SCOPE][BHL-123]: opis`
@@ -78,36 +78,49 @@ Propozycja: <rozwiązanie> (alternatywa: <...>)
 
 ## 7. Architektura (wersja hackathonowa)
 
-**Backend: clean architecture lite**
-```
-backend/src/
-  domain/          # encje + reguły, zero importów frameworka i DB
-  application/     # use case'y, jeden plik = jedna akcja
-  infrastructure/  # DB, zewnętrzne API, repozytoria
-  api/             # routery/kontrolery: tylko parsowanie requestu i wywołanie use case'a
-```
-Zależności idą tylko do środka: `api → application → domain`, `infrastructure → domain`. Interfejs (port) robisz tylko wtedy, gdy realnie są dwie implementacje albo potrzebujesz mocka w teście. Przy jednej implementacji nie ma interfejsu.
+Fala nie ma backendu ani serwera. Tor wygląda tak: encoder na laptopie → dźwięk przez dowolny głośnik lub radio → decoder na telefonie. Zakres MVP jest w BHL-9, a decyzje o infrastrukturze w BHL-14 (komentarze `Decyzja:` w Linearze).
 
-**Frontend: atomic design**
+**Monorepo (TypeScript)**
 ```
-frontend/src/components/
-  atoms/       # Button, Input, Icon: bez logiki, bez fetchy
-  molecules/   # kilka atomów razem: SearchField, FormRow
-  organisms/   # sekcja z logiką/stanem: Navbar, AlertList
-  templates/   # layout strony bez danych
-  pages/       # template + dane (fetch tylko tutaj albo w hookach)
+packages/protocol/   # ramki, podpis i weryfikacja, słownik, kodek punktów; zero zależności od Node, RN i audio
+  SPEC.md            # kontrakt: format ramki + wektory testowe
+  THREATS.md         # model zagrożeń
+apps/encoder/        # Node + TS, CLI (później GUI w React): komunikat → ramka → ggwave → głośnik albo WAV
+apps/decoder/        # Expo / React Native (iOS, dev build): mikrofon → natywny moduł ggwave → bajty → protocol → UI
+  modules/ggwave/    # moduł Expo w Swifcie: TYLKO audio ↔ bajty, zero logiki protokołu
+tools/bench/         # skrypty pomiarowe, wyniki w docs/bench.md
 ```
-Jak nie wiesz, czy coś to molecule czy organism: ma stan albo fetch → organism, nie ma → molecule. Nie dyskutujemy o tym dłużej niż minutę.
+- Cała logika protokołu i kryptografii jest **tylko** w `packages/protocol`. Encoder i decoder jej nie powielają, a natywny moduł nie parsuje ramek.
+- Zależności idą w jedną stronę: `apps/* → packages/protocol`, nigdy odwrotnie.
+- Interfejs robisz tylko wtedy, gdy realnie są dwie implementacje albo potrzebujesz mocka w teście.
 
-**Kontrakt API (FE↔BE)**
+**UI decodera: atomic design**
+```
+apps/decoder/src/components/
+  atoms/       # Button, Icon, VerificationBadge: bez logiki, bez stanu
+  molecules/   # kilka atomów razem: MessageHeader, PointMarker
+  organisms/   # sekcja ze stanem: ListenPanel, PointsMap
+  templates/   # layout ekranu bez danych
+  screens/     # template + dane (stan i odbiór tylko tutaj albo w hookach)
+```
+Jak nie wiesz, czy coś to molecule czy organism: ma stan → organism, nie ma → molecule. Nie dyskutujemy o tym dłużej niż minutę. Design tokeny (kolory, typografia) są w jednym pliku, który przyszłe GUI encodera też będzie importować.
 
-Kontrakt mówi, jakie są endpointy, co się do nich wysyła i co wraca. Spisuje się go **przed** pisaniem kodu, w jednym miejscu, i obie strony się go trzymają. Nie zgadujesz kształtu danych.
-- **Gdzie:** `<UZUPEŁNIJCIE: shared/types/ albo api/openapi.yaml>`. To jedyne źródło prawdy, a typy na FE i BE wynikają z niego.
+**Kontrakt (encoder ↔ decoder)**
+
+Kontraktem jest format ramki: jakie bajty lecą przez dźwięk i co oznaczają. Spisuje się go **przed** pisaniem kodu, a obie strony się go trzymają. Nie zgadujesz układu bajtów.
+- **Gdzie:** `packages/protocol/SPEC.md` razem z wektorami testowymi (wejście → bajty w hex → wynik weryfikacji). To jedyne źródło prawdy, a typy TS wynikają z niego.
 - **Właściciel:** `<UZUPEŁNIJCIE po podziale, patrz PODZIAL.md>`. Tylko on zatwierdza zmiany.
-- **Zmiana kontraktu:** osobny, mały PR (scope `BE` albo `DOCS`), zatwierdzony przez właściciela i osobę z FE, merge'owany **przed** kodem, który z niego korzysta. Nigdy nie zmieniasz kontraktu po cichu w PR z featurem.
-- **Kolejność:** ticket → PR z kontraktem → BE robi endpoint, a FE równolegle robi UI na mockach → podmiana mocka na prawdziwe API.
+- **Zmiana kontraktu:** osobny, mały PR (scope `PROTO`), zatwierdzony przez właściciela oraz osoby od encodera i decodera, merge'owany **przed** kodem, który z niego korzysta. Nagłówek bezpieczeństwa (pola objęte podpisem) też jest częścią kontraktu. Nigdy nie zmieniasz go po cichu w PR z featurem.
+- **Kolejność:** ticket → PR ze SPEC i wektorami → implementacja w `packages/protocol` → encoder i decoder równolegle.
 
-**Mocki na FE:** każde wywołanie API to funkcja w `frontend/src/api/` (np. `getAlerts()`). Dopóki BE nie jest gotowy, funkcja zwraca na sztywno przykładowe dane zgodne z kontraktem i ma komentarz `// MOCK: BHL-xxx`. Kiedy endpoint jest gotowy, podmieniasz ciało funkcji na prawdziwy `fetch`, a komponenty nic nie zmieniają. Przed demo: `grep -r "MOCK:"` pokazuje, co jeszcze jest udawane.
+**Mocki:** dopóki natywny moduł ggwave nie działa (BHL-38), decoder dostaje bajty z funkcji w `apps/decoder/src/audio/` (np. `listen()`). Funkcja zwraca wektory testowe ze SPEC i ma komentarz `// MOCK: BHL-xxx`. Kiedy moduł działa, podmieniasz ciało funkcji, a ekrany nic nie zmieniają. Przed demo: `grep -r "MOCK:"` pokazuje, co jeszcze jest udawane.
+
+**Bezpieczeństwo (twarde reguły)**
+- Klucze prywatne **nigdy** nie trafiają do repo, a pliki kluczy są w `.gitignore`. W demo trzymamy je w pliku zaszyfrowanym hasłem.
+- Podpis obejmuje wszystkie pola ramki oprócz samego podpisu. Każda zmiana pól to zmiana kontraktu.
+- Niezweryfikowany komunikat nigdy nie wygląda jak alarm: ani kolorem, ani dźwiękiem, ani wibracją.
+- Każdy atak z `THREATS.md` oznaczony jako MVP ma test. Nowy atak: najpierw test, potem obrona.
+- `packages/protocol` nie rzuca wyjątków na śmieciowe bajty z mikrofonu, tylko zwraca status błędu.
 
 ## 8. Review przez drugiego agenta
 
@@ -115,13 +128,14 @@ Każdy PR sprawdza agent, który go NIE pisał (osobna sesja: `/review-pr <nr>`,
 
 ## 9. Dokumentacja i stack
 
-- Dokumentacja jest krótka: `README.md` (jak odpalić, max 15 linijek) + decyzje.
-- **Decyzje:** dyskusja toczy się w tickecie z labelką `decision`. Po rozstrzygnięciu zapisujesz osobny plik `docs/decisions/BHL-xxx.md` (max 5 linijek: co, dlaczego, odrzucone opcje). Nigdy nie dopisujesz do jednego wspólnego pliku, bo to robi konflikty przy każdym merge'u.
+- Dokumentacja w repo jest krótka: `README.md` (jak odpalić, max 15 linijek). Decyzje nie trafiają do gita.
+- **Decyzje:** dyskusja toczy się w tickecie z labelką `decision` w Linearze. Po rozstrzygnięciu dodajesz w tym tickecie komentarz zaczynający się od `Decyzja:` (max 5 linijek: co, dlaczego, odrzucone opcje). Nie tworzysz plików w `docs/decisions/` ani nie commitujesz decyzji. Żeby poznać wcześniejsze ustalenia, czytasz komentarze w ticketach z labelką `decision`.
 - Komentarze w kodzie tylko przy nieoczywistych rzeczach.
 
-**Stack / komendy** (UZUPEŁNIJCIE na starcie):
+**Stack / komendy** (komendy UZUPEŁNIJCIE po BHL-19):
 ```
-BE:    <język/framework>   run: <...>   test: <...>   lint: <...>
-FE:    <framework>         run: <...>   test: <...>   lint: <...>
-INFRA: <docker/hosting>    up:  <...>
+PROTO: TypeScript, @noble/ed25519 + @noble/hashes                 test: <...>   lint: <...>
+ENC:   Node.js + TypeScript, ggwave (npm)            run: <...>   test: <...>   lint: <...>
+DEC:   Expo / React Native (iOS, dev build), moduł ggwave w Swifcie (C API)   run: <...>   test: <...>   lint: <...>
+INFRA: brak serwera; build iOS z Xcode (darmowe Apple ID: instalacja ważna 7 dni)
 ```
