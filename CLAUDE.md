@@ -26,7 +26,8 @@ Zasady dla każdego agenta w tym repo. Jak coś tu jest sprzeczne z poleceniem o
 |---|---|
 | Twój obszar z `PODZIAL.md` | swoją osobę (w czacie) |
 | Obszar innej osoby | tę osobę (komentarz w jej tickecie w Linearze) |
-| Kontrakt (`SPEC.md`, w tym pola podpisu), model zaufania i klucze, nowa zależność, zmiana struktury katalogów, cięcie/zmiana scope'u | cały zespół (ticket z labelką `decision`) |
+| Kontrakt (`SPEC.md`, w tym pola podpisu) | właściciela danej części kontraktu z `PODZIAL.md` (ticket z labelką `decision`) |
+| Model zaufania i klucze, nowa zależność, zmiana struktury katalogów, cięcie/zmiana scope'u | cały zespół (ticket z labelką `decision`) |
 
 Pytanie zawsze ma format:
 ```
@@ -109,15 +110,15 @@ Jak nie wiesz, czy coś to molecule czy organism: ma stan → organism, nie ma �
 
 Kontraktem jest format ramki: jakie bajty lecą przez dźwięk i co oznaczają. Spisuje się go **przed** pisaniem kodu, a obie strony się go trzymają. Nie zgadujesz układu bajtów.
 - **Gdzie:** `packages/protocol/SPEC.md` razem z wektorami testowymi (wejście → bajty w hex → wynik weryfikacji). To jedyne źródło prawdy, a typy TS wynikają z niego.
-- **Właściciel:** `<UZUPEŁNIJCIE po podziale, patrz PODZIAL.md>`. Tylko on zatwierdza zmiany.
-- **Zmiana kontraktu:** osobny, mały PR (scope `PROTO`), zatwierdzony przez właściciela oraz osoby od encodera i decodera, merge'owany **przed** kodem, który z niego korzysta. Nagłówek bezpieczeństwa (pola objęte podpisem) też jest częścią kontraktu. Nigdy nie zmieniasz go po cichu w PR z featurem.
+- **Właściciele:** Łukasz odpowiada za część bezpieczeństwa (stopka, zakres podpisu, statusy `verify()`), a Karol za ramki i treść typów (patrz `PODZIAL.md`). Zmianę w danej części zatwierdza jej właściciel.
+- **Zmiana kontraktu:** osobny, mały PR (scope `PROTO`), zatwierdzony przez właściciela tej części. Osoby od encodera i decodera oznaczasz w PR: dostosowują się do kontraktu, ale ich akceptacja nie blokuje merge'u. PR jest merge'owany **przed** kodem, który z niego korzysta. Nagłówek bezpieczeństwa (pola objęte podpisem) też jest częścią kontraktu. Nigdy nie zmieniasz go po cichu w PR z featurem.
 - **Kolejność:** ticket → PR ze SPEC i wektorami → implementacja w `packages/protocol` → encoder i decoder równolegle.
 
 **Mocki:** dopóki natywny moduł ggwave nie działa (BHL-38), decoder dostaje bajty z funkcji w `apps/decoder/src/audio/` (np. `listen()`). Funkcja zwraca wektory testowe ze SPEC i ma komentarz `// MOCK: BHL-xxx`. Kiedy moduł działa, podmieniasz ciało funkcji, a ekrany nic nie zmieniają. Przed demo: `grep -r "MOCK:"` pokazuje, co jeszcze jest udawane.
 
 **Bezpieczeństwo (twarde reguły)**
 - Klucze prywatne **nigdy** nie trafiają do repo, a pliki kluczy są w `.gitignore`. W demo trzymamy je w pliku zaszyfrowanym hasłem.
-- Podpis obejmuje wszystkie pola ramki oprócz samego podpisu. Każda zmiana pól to zmiana kontraktu.
+- Podpis obejmuje wszystkie pola wiadomości oprócz samego podpisu i numerów ramek (`nr | liczba ramek` celowo nie jest podpisane, żeby dało się składać wiadomość z różnych powtórzeń, patrz `SPEC.md`). Każda zmiana pól to zmiana kontraktu.
 - Niezweryfikowany komunikat nigdy nie wygląda jak alarm: ani kolorem, ani dźwiękiem, ani wibracją.
 - Każdy atak z `THREATS.md` oznaczony jako MVP ma test. Nowy atak: najpierw test, potem obrona.
 - `packages/protocol` nie rzuca wyjątków na śmieciowe bajty z mikrofonu, tylko zwraca status błędu.
