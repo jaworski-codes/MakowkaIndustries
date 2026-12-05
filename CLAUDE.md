@@ -132,10 +132,11 @@ Każdy PR sprawdza agent, który go NIE pisał (osobna sesja: `/review-pr <nr>`,
 - **Decyzje:** dyskusja toczy się w tickecie z labelką `decision` w Linearze. Po rozstrzygnięciu dodajesz w tym tickecie komentarz zaczynający się od `Decyzja:` (max 5 linijek: co, dlaczego, odrzucone opcje). Nie tworzysz plików w `docs/decisions/` ani nie commitujesz decyzji. Żeby poznać wcześniejsze ustalenia, czytasz komentarze w ticketach z labelką `decision`.
 - Komentarze w kodzie tylko przy nieoczywistych rzeczach.
 
-**Stack / komendy** (komendy UZUPEŁNIJCIE po BHL-19):
+**Stack / komendy** (z roota repo, po `npm install`; lint = typecheck, ESLint dojdzie osobnym ticketem):
 ```
-PROTO: TypeScript, @noble/ed25519 + @noble/hashes                 test: <...>   lint: <...>
-ENC:   Node.js + TypeScript, ggwave (npm)            run: <...>   test: <...>   lint: <...>
-DEC:   Expo / React Native (iOS, dev build), moduł ggwave w Swifcie (C API)   run: <...>   test: <...>   lint: <...>
+PROTO: TypeScript, @noble/ed25519 + @noble/hashes, vitest   test: npm test                lint: npm run typecheck
+ENC:   Node.js + TypeScript, ggwave (npm)                    run: <po BHL-16>   test: <...>   lint: npm run typecheck
+DEC:   Expo / React Native (iOS, dev build), moduł ggwave w Swifcie (C API)
+       run: npm run ios:device -w @fala/decoder   test: <po BHL-55>   lint: npm run typecheck
 INFRA: brak serwera; build iOS z Xcode (darmowe Apple ID: instalacja ważna 7 dni)
 ```
