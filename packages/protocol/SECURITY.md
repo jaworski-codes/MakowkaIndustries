@@ -155,7 +155,7 @@ Od BHL-58 jest jeden typ wiadomości: STAN, czyli cały stan rejonu. Nowsza wiad
 Obrona:
 - Telefon trzyma dla każdej pary `(ID klucza, środek rejonu)` znacznik najnowszego `(czas wydania, ID wiadomości)` i ignoruje wszystko starsze.
 - Znacznik zostaje **po wygaśnięciu stanu**. Inaczej po wygaśnięciu krótkiej wiadomości dałoby się wrócić do starszej z dłuższą ważnością.
-- Znacznik zostaje **po restarcie aplikacji**, bo jest zapisany na dysku.
+- Znacznik i bieżący stan zostają **po restarcie aplikacji**, bo są zapisane na dysku. Wiadomość równa znacznikowi (ta sama, którą encoder powtarza w pętli) przywraca stan bez ponownego alarmu.
 - UI pokazuje czas wydania stanu („stan na 12:00”), żeby nieaktualny stan nie wyglądał na bieżący.
 
 Reguła jest w SPEC, „Odbiór” krok 4 (PR #15). Porównanie ze znacznikiem jest logiką protokołu, więc implementacja i test T13 są w `packages/protocol`, a aplikacja tylko przechowuje znacznik. Zostaje okno dla telefonu, który nowszej wiadomości jeszcze nie słyszał, najwyżej na czas ważności (domyślnie 60 min).
