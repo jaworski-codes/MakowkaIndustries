@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
   },
   titleRow: {
     flexDirection: 'row',
-    gap: 14,
+    gap: spacing.m,
     alignItems: 'flex-start',
   },
   badge: {
@@ -92,7 +92,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
   },
   title: {
-    fontSize: 21,
+    fontSize: fontSizes.headline,
     lineHeight: 25,
     fontWeight: '600',
     letterSpacing: -0.3,

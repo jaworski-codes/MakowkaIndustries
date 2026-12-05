@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Camera, GeoJSONSource, Layer, Map, UserLocation, ViewAnnotation } from '@maplibre/maplibre-react-native';
 import { MapPoint, mapCenter } from '../../data/points';
@@ -20,14 +20,6 @@ export function PointsMap({ points, onOpenSchedule }: Props) {
   const tiles = useMapTilesUrl();
   const position = useUserPosition();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const selectedAt = useRef(0);
-  const select = (id: string) => {
-    selectedAt.current = Date.now();
-    setSelectedId(id);
-  };
-  const clearSelection = () => {
-    if (Date.now() - selectedAt.current > 300) setSelectedId(null);
-  };
   const mapStyle = useMemo(() => (tiles.status === 'ready' ? buildMapStyle(tiles.url) : null), [tiles]);
 
   const hitAreas = useMemo<GeoJSON.FeatureCollection>(
@@ -55,7 +47,7 @@ export function PointsMap({ points, onOpenSchedule }: Props) {
 
   const navigate = (point: MapPoint) => {
     const [lng, lat] = point.lngLat;
-    Linking.openURL(`http://maps.apple.com/?daddr=${lat},${lng}&dirflg=w`).catch(() => {});
+    Linking.openURL(`https://maps.apple.com/?daddr=${lat},${lng}&dirflg=w`).catch(() => {});
   };
 
   return (
@@ -68,17 +60,11 @@ export function PointsMap({ points, onOpenSchedule }: Props) {
         attribution
         attributionPosition={{ top: 8, right: 8 }}
         tintColor={colors.textSecondary}
-        onPress={clearSelection}
+        onPress={() => setSelectedId(null)}
       >
         <Camera initialViewState={{ center: mapCenter, zoom: 13.9 }} minZoom={10} maxZoom={17} />
         {points.map((point) => (
-          <ViewAnnotation
-            key={point.id}
-            id={point.id}
-            lngLat={point.lngLat}
-            anchor="bottom"
-            onPress={() => select(point.id)}
-          >
+          <ViewAnnotation key={point.id} id={point.id} lngLat={point.lngLat} anchor="bottom">
             <View pointerEvents="none" accessibilityLabel={`${point.name}, ${point.address}`}>
               <PointPin color={pointColors[point.kind]} selected={point.id === selectedId} />
             </View>
@@ -90,18 +76,19 @@ export function PointsMap({ points, onOpenSchedule }: Props) {
           onPress={(event) => {
             event.stopPropagation();
             const id = event.nativeEvent.features[0]?.properties?.id;
-            if (typeof id === 'string') select(id);
+            if (typeof id === 'string') setSelectedId(id);
           }}
         >
-          {/* Invisible circles over the pin heads: annotation views don't receive taps, map layers do. */}
+          {/* Invisible circles over the pin heads: annotation views don't receive taps, map layers do.
+              One circle covers both pin sizes (head centre 28 px above the point, 40 px when selected). */}
           <Layer
             id="point-hit-circles"
             type="circle"
             paint={{
-              'circle-radius': 24,
+              'circle-radius': 26,
               'circle-opacity': 0.01,
               'circle-color': colors.background,
-              'circle-translate': [0, -28],
+              'circle-translate': [0, -34],
             }}
           />
         </GeoJSONSource>

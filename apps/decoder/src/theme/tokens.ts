@@ -48,6 +48,7 @@ export const fontSizes = {
   body: 14,
   bodyLarge: 15,
   title: 17,
+  headline: 21,
   logo: 23,
 } as const;
 

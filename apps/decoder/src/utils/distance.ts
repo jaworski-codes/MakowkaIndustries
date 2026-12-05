@@ -13,6 +13,7 @@ export function distanceMeters([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): numb
 
 export function formatWalkingDistance(meters: number): string {
   const minutes = Math.max(1, Math.round(meters / WALKING_SPEED_M_PER_MIN));
-  const distance = meters < 1000 ? `${Math.round(meters / 10) * 10} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+  const rounded = Math.round(meters / 10) * 10;
+  const distance = rounded < 1000 ? `${rounded} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
   return `${distance}, ${minutes} min pieszo`;
 }
