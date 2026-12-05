@@ -3,15 +3,16 @@ import { colors } from '../../theme/tokens';
 
 type Props = {
   color: string;
+  selected?: boolean;
 };
 
-export function PointPin({ color }: Props) {
+export function PointPin({ color, selected = false }: Props) {
   return (
-    <View style={styles.pin} pointerEvents="none">
-      <View style={[styles.head, { backgroundColor: color }]}>
-        <View style={styles.core} />
+    <View style={styles.pin}>
+      <View style={[styles.head, selected && styles.headSelected, { backgroundColor: color }]}>
+        <View style={[styles.core, selected && styles.coreSelected]} />
       </View>
-      <View style={[styles.stalk, { backgroundColor: color }]} />
+      <View style={[styles.stalk, selected && styles.stalkSelected, { backgroundColor: color }]} />
       <View style={[styles.ground, { backgroundColor: color }]} />
     </View>
   );
@@ -30,15 +31,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  headSelected: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    borderWidth: 3,
+    borderColor: colors.text,
+  },
   core: {
     width: 10,
     height: 10,
     borderRadius: 3,
     backgroundColor: colors.background,
   },
+  coreSelected: {
+    width: 14,
+    height: 14,
+    borderRadius: 4,
+  },
   stalk: {
     width: 2,
     height: 10,
+  },
+  stalkSelected: {
+    width: 3,
+    height: 14,
   },
   ground: {
     width: 6,

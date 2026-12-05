@@ -1,6 +1,10 @@
 import { mockPoints } from '../../data/points';
 import { PointsMap } from '../organisms/PointsMap';
 
-export function MapScreen() {
-  return <PointsMap points={mockPoints} />;
+type Props = {
+  onOpenSchedule: () => void;
+};
+
+export function MapScreen({ onOpenSchedule }: Props) {
+  return <PointsMap points={mockPoints} onOpenSchedule={onOpenSchedule} />;
 }

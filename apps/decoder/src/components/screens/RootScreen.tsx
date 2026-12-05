@@ -24,7 +24,7 @@ export function RootScreen() {
       header={<AppHeader receivedAt={null} language={language} onLanguageChange={setLanguage} />}
       tabs={<TabBar tabs={tabs} value={tab} onChange={setTab} />}
     >
-      {tab === 'map' && <MapScreen />}
+      {tab === 'map' && <MapScreen onOpenSchedule={() => setTab('schedule')} />}
       {tab === 'schedule' && <ScheduleScreen />}
       {tab === 'history' && <HistoryScreen />}
     </ScreenLayout>
