@@ -146,7 +146,7 @@ Ktoś nagrywa prawdziwy komunikat i odtwarza go później. Podpis tego nie wykry
 
 Uczciwie: w czasie ważności powtórka niesie **prawdziwą** treść, którą nadawca rzeczywiście wydał. Szkodą byłoby tylko ponowne wywołanie alarmu, i to blokujemy. Odróżnić powtórkę atakującego od celowej retransmisji nadawcy się nie da i nie jest to potrzebne. Po restarcie aplikacji `seen` jest pusty, więc powtórka da wtedy jeszcze jeden alarm. Akceptujemy to, bo treść jest prawdziwa.
 
-Klucz w `seen` zawiera czas wydania, żeby ID wiadomości (2 B) mogło się powtarzać w dłuższym okresie. Stąd wymóg: unikalne ID w obrębie klucza i minuty. Encoder bierze ID z licznika (BHL-58), co spełnia wymóg, o ile jeden klucz ma jeden licznik.
+Klucz w `seen` zawiera czas wydania, żeby ID wiadomości (2 B) mogło się powtarzać w dłuższym okresie. Stąd wymóg: unikalne ID w obrębie klucza i minuty. Po #12 i #15 encoder bierze ID z licznika, co spełnia wymóg, o ile jeden klucz ma jeden licznik.
 
 ### Powtórka starszego stanu rejonu (T13)
 
@@ -158,7 +158,7 @@ Obrona:
 - Znacznik zostaje **po restarcie aplikacji**, bo jest zapisany na dysku.
 - UI pokazuje czas wydania stanu („stan na 12:00”), żeby nieaktualny stan nie wyglądał na bieżący.
 
-Zostaje okno dla telefonu, który nowszej wiadomości jeszcze nie słyszał, najwyżej na czas ważności (domyślnie 60 min).
+Reguła jest w SPEC, „Odbiór” krok 4 (PR #15). Porównanie ze znacznikiem jest logiką protokołu, więc implementacja i test T13 są w `packages/protocol`, a aplikacja tylko przechowuje znacznik. Zostaje okno dla telefonu, który nowszej wiadomości jeszcze nie słyszał, najwyżej na czas ważności (domyślnie 60 min).
 
 ## 9. Klucze i kto je ma
 
