@@ -6,6 +6,11 @@ directories:
 files:
   - out/**
   - package.json
+extraResources:
+  - from: resources/map
+    to: map
+    filter:
+      - '**/*'
 mac:
   target:
     - target: dmg
