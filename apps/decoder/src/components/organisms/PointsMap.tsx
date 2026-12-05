@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Camera, GeoJSONSource, Layer, Map, UserLocation, ViewAnnotation } from '@maplibre/maplibre-react-native';
 import { MapPoint, mapCenter } from '../../data/points';
@@ -20,6 +20,16 @@ export function PointsMap({ points, onOpenSchedule }: Props) {
   const tiles = useMapTilesUrl();
   const position = useUserPosition();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Workaround (MapLibre RN 11.5, iOS): a pin tap also fires Map.onPress, and stopPropagation()
+  // on the source does not prevent it (checked on device). Ignore map taps right after a selection.
+  const selectedAt = useRef(0);
+  const select = (id: string) => {
+    selectedAt.current = Date.now();
+    setSelectedId(id);
+  };
+  const clearSelection = () => {
+    if (Date.now() - selectedAt.current > 300) setSelectedId(null);
+  };
   const mapStyle = useMemo(() => (tiles.status === 'ready' ? buildMapStyle(tiles.url) : null), [tiles]);
 
   const hitAreas = useMemo<GeoJSON.FeatureCollection>(
@@ -60,11 +70,17 @@ export function PointsMap({ points, onOpenSchedule }: Props) {
         attribution
         attributionPosition={{ top: 8, right: 8 }}
         tintColor={colors.textSecondary}
-        onPress={() => setSelectedId(null)}
+        onPress={clearSelection}
       >
         <Camera initialViewState={{ center: mapCenter, zoom: 13.9 }} minZoom={10} maxZoom={17} />
         {points.map((point) => (
-          <ViewAnnotation key={point.id} id={point.id} lngLat={point.lngLat} anchor="bottom">
+          <ViewAnnotation
+            key={point.id}
+            id={point.id}
+            lngLat={point.lngLat}
+            anchor="bottom"
+            onPress={() => select(point.id)}
+          >
             <View pointerEvents="none" accessibilityLabel={`${point.name}, ${point.address}`}>
               <PointPin color={pointColors[point.kind]} selected={point.id === selectedId} />
             </View>
@@ -76,7 +92,7 @@ export function PointsMap({ points, onOpenSchedule }: Props) {
           onPress={(event) => {
             event.stopPropagation();
             const id = event.nativeEvent.features[0]?.properties?.id;
-            if (typeof id === 'string') setSelectedId(id);
+            if (typeof id === 'string') select(id);
           }}
         >
           {/* Invisible circles over the pin heads: annotation views don't receive taps, map layers do.
