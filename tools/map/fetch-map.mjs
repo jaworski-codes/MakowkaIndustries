@@ -2,13 +2,14 @@
 // plus fonts and sprites into apps/encoder/resources/map.
 // Usage: node tools/map/fetch-map.mjs <warsaw|poland>   (env FALA_MAP_BUILD=YYYYMMDD to pin a build)
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync, cpSync, readdirSync, chmodSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, renameSync, writeFileSync, cpSync, readdirSync, chmodSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Same Warsaw bbox as tools/map/extract.sh (decoder), so every point picked on the console has tiles on the phone.
 const REGIONS = {
-  warsaw: { bbox: '20.85,52.09,21.28,52.37', maxzoom: 15 },
-  poland: { bbox: '14.07,49.00,24.15,54.84', maxzoom: 15 },
+  warsaw: { bbox: '20.85,52.10,21.15,52.35', maxzoom: 15 },
+  poland: { bbox: '14.07,49.00,24.15,54.84', maxzoom: 12 },
 };
 const PMTILES_VERSION = '1.31.2';
 const ASSETS_REF = '028c18f713baecad011301ff7a69acc39bcc2ae7';
@@ -38,8 +39,7 @@ async function download(url, dest) {
 
 // GNU tar (e.g. from Git Bash on PATH) cannot read zip files and treats "C:" as a remote host,
 // so use the bsdtar that ships with Windows and macOS.
-// `only` keeps entries whose path contains one of the given fragments (the assets zip has
-// font folders whose names Windows cannot create, so we never extract all of it).
+// The assets zip has font folders whose names Windows cannot create, so we never extract all of it.
 function unzip(archive, dest, only) {
   mkdirSync(dest, { recursive: true });
   if (process.platform === 'linux' && archive.endsWith('.zip')) {
@@ -93,13 +93,15 @@ async function extractTiles() {
   const exe = await pmtilesBinary();
   const build = await latestBuild();
   const target = join(outDir, 'region.pmtiles');
-  rmSync(target, { force: true });
+  const partial = `${target}.tmp`;
+  rmSync(partial, { force: true });
   console.log(`✂ ${regionName} from build ${build} (bbox ${region.bbox}, z≤${region.maxzoom})`);
   execFileSync(
     exe,
-    ['extract', `https://build.protomaps.com/${build}.pmtiles`, target, `--bbox=${region.bbox}`, `--maxzoom=${region.maxzoom}`],
+    ['extract', `https://build.protomaps.com/${build}.pmtiles`, partial, `--bbox=${region.bbox}`, `--maxzoom=${region.maxzoom}`],
     { stdio: 'inherit' },
   );
+  renameSync(partial, target);
   writeFileSync(join(outDir, 'region.json'), JSON.stringify({ region: regionName, build, ...region }, null, 2));
 }
 
