@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ConsoleProvider } from './state/ConsoleState';
 import { AppHeader, type Section } from './components/organisms/AppHeader';
+import { PointsScreen } from './components/screens/PointsScreen';
 import { ScreenBoundary } from './components/templates/ScreenBoundary';
 
 export function App() {
@@ -11,7 +12,7 @@ export function App() {
       <div className="app">
         <AppHeader section={section} onSection={setSection} />
         <ScreenBoundary key={section}>
-          <main className="console" />
+          {section === 'points' ? <PointsScreen /> : <main className="console" />}
         </ScreenBoundary>
       </div>
     </ConsoleProvider>
