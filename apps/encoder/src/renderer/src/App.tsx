@@ -3,6 +3,7 @@ import { ConsoleProvider } from './state/ConsoleState';
 import { AppHeader, type Section } from './components/organisms/AppHeader';
 import { PointsScreen, type PointIntent } from './components/screens/PointsScreen';
 import { MessagesScreen } from './components/screens/MessagesScreen';
+import { HistoryScreen } from './components/screens/HistoryScreen';
 import { ScreenBoundary } from './components/templates/ScreenBoundary';
 
 export function App() {
@@ -24,7 +25,7 @@ export function App() {
               }}
             />
           )}
-          {section === 'history' && <main className="console" />}
+          {section === 'history' && <HistoryScreen />}
         </ScreenBoundary>
       </div>
     </ConsoleProvider>
