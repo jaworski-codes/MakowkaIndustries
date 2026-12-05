@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Assembler } from './assembler';
-import { sign } from './auth';
+import { Assembler, MAX_BUFFERS } from './assembler';
+import { CLOCK_TOLERANCE_S, sign } from './auth';
 import { buildBroadcast } from './broadcast';
 import { decodeState, encodeState, type Point, type RegionState } from './content';
 import { parseFrame, splitFrames } from './frame';
@@ -13,9 +13,9 @@ import {
   quantizeCenter,
   toOffset,
 } from './geo';
-import { toHex } from './hex';
+import { fromHex, toHex } from './hex';
 import { Receiver, compareToMarker, shouldAlarm, type ReceivedState } from './receiver';
-import { TEST_CENTER, TEST_ISSUED_AT, TEST_KEY, TEST_VECTORS, fromHex } from './testVectors';
+import { TEST_CENTER, TEST_ISSUED_AT, TEST_KEY, TEST_VECTORS } from './testVectors';
 
 const SK = fromHex(TEST_KEY.secretKeyHex);
 const TRUSTED = new Map([[0, fromHex(TEST_KEY.publicKeyHex)]]);
@@ -196,6 +196,20 @@ describe('assembler', () => {
     expect(a.pending).toBe(1);
     expect(a.push(f1, NOW + 302)).toBeDefined();
   });
+
+  it('keeps at most 64 buffers, dropping the least recently touched', () => {
+    const [f1, f2] = frames(TEST_VECTORS.v3);
+    const a = new Assembler();
+    a.push(f1, NOW);
+    for (let id = 100; id < 100 + MAX_BUFFERS; id++) {
+      const junk = f2.slice(0, 20);
+      junk[1] = id >> 8;
+      junk[2] = id & 0xff;
+      a.push(junk, NOW + 1);
+    }
+    expect(a.pending).toBe(MAX_BUFFERS);
+    expect(a.push(f2, NOW + 2)).toBeUndefined(); // frame 1 was dropped
+  });
 });
 
 describe('receiver', () => {
@@ -206,7 +220,7 @@ describe('receiver', () => {
     const res = feed(receiver(), frames(v));
     expect(res.kind).toBe('state');
     const got = (res as { received: ReceivedState }).received;
-    expect(got).toMatchObject({ order: 'newer', keyId: 0, messageId: v.messageId, issuedAt: NOW, validUntil: NOW + 3600 });
+    expect(got).toMatchObject({ keyId: 0, messageId: v.messageId, issuedAt: NOW, validUntil: NOW + 3600 });
     expect(got.state.alerts).toEqual(state.alerts);
   });
 
@@ -252,20 +266,25 @@ describe('receiver', () => {
     const markers = new Map(r1.markers);
     const r2 = new Receiver({ trustedKeys: TRUSTED, markers });
     expect(feed(r2, frames(TEST_VECTORS.v2))).toEqual({ kind: 'rejected', status: 'older' });
-    const again = feed(r2, frames(TEST_VECTORS.v3));
-    expect(again).toMatchObject({ kind: 'state', received: { order: 'same' } });
+    expect(feed(r2, frames(TEST_VECTORS.v3))).toEqual({ kind: 'rejected', status: 'same' });
   });
 
-  it('marker survives state expiry', () => {
+  it('T13 marker survives expiry of the newer state', () => {
+    const header = (messageId: number) => ({ versionType: 0x11, messageId });
+    const content = encodeState(V2);
+    const older = splitFrames(header(1), sign(header(1), content, { ...SIGN, validMinutes: 240 }, SK));
+    const newer = splitFrames(header(2), sign(header(2), content, { ...SIGN, issuedAt: NOW + 60, validMinutes: 15 }, SK));
     const r = receiver();
-    feed(r, frames(TEST_VECTORS.v3));
-    expect(feed(r, frames(TEST_VECTORS.v2), NOW + 3000)).toEqual({ kind: 'rejected', status: 'older' });
+    expect(feed(r, newer, NOW + 60).kind).toBe('state');
+    const afterExpiry = NOW + 60 + 15 * 60 + CLOCK_TOLERANCE_S + 1;
+    expect(feed(receiver(), newer, afterExpiry)).toEqual({ kind: 'rejected', status: 'expired' });
+    expect(feed(r, older, afterExpiry)).toEqual({ kind: 'rejected', status: 'older' });
   });
 
   it('newer state replaces the marker', () => {
     const r = receiver();
     feed(r, frames(TEST_VECTORS.v2));
-    expect(feed(r, frames(TEST_VECTORS.v3))).toMatchObject({ kind: 'state', received: { order: 'newer', messageId: 2 } });
+    expect(feed(r, frames(TEST_VECTORS.v3))).toMatchObject({ kind: 'state', received: { messageId: 2 } });
     expect([...r.markers.values()]).toEqual([{ issuedAt: NOW, messageId: 2 }]);
   });
 
@@ -303,12 +322,10 @@ describe('receiver', () => {
 
 describe('shouldAlarm', () => {
   const got = (
-    order: 'newer' | 'same',
     alertRadius = 0,
     alerts = [0x0302],
     drill = false,
   ): ReceivedState => ({
-    order,
     regionKey: 'k',
     keyId: 0,
     messageId: 1,
@@ -319,28 +336,27 @@ describe('shouldAlarm', () => {
   const here = { ...TEST_CENTER, fixedAt: NOW };
   const krakow = { lat: 50.0647, lon: 19.945, fixedAt: NOW };
 
-  it('only for a fresh state, with alerts, with the phone inside the radius', () => {
-    expect(shouldAlarm(got('newer'), here, NOW)).toBe(true);
-    expect(shouldAlarm(got('same'), here, NOW)).toBe(false);
-    expect(shouldAlarm(got('newer'), krakow, NOW)).toBe(false);
-    expect(shouldAlarm(got('newer', 110), krakow, NOW)).toBe(true);
-    expect(shouldAlarm(got('newer', 0, []), here, NOW)).toBe(false);
+  it('only with alerts, with the phone inside the radius', () => {
+    expect(shouldAlarm(got(), here, NOW)).toBe(true);
+        expect(shouldAlarm(got(), krakow, NOW)).toBe(false);
+    expect(shouldAlarm(got(110), krakow, NOW)).toBe(true);
+    expect(shouldAlarm(got(0, []), here, NOW)).toBe(false);
   });
 
   it('no position: R = 0 alarms, R > 0 does not', () => {
-    expect(shouldAlarm(got('newer', 0), undefined, NOW)).toBe(true);
-    expect(shouldAlarm(got('newer', 1), undefined, NOW)).toBe(false);
+    expect(shouldAlarm(got(0), undefined, NOW)).toBe(true);
+    expect(shouldAlarm(got(1), undefined, NOW)).toBe(false);
   });
 
   it('a position 30 min old or more counts as none', () => {
     const at = (age: number) => ({ ...krakow, fixedAt: NOW - age });
-    expect(shouldAlarm(got('newer', 0), at(29 * 60), NOW)).toBe(false);
-    expect(shouldAlarm(got('newer', 0), at(30 * 60), NOW)).toBe(true);
-    expect(shouldAlarm(got('newer', 110), at(30 * 60), NOW)).toBe(false);
+    expect(shouldAlarm(got(0), at(29 * 60), NOW)).toBe(false);
+    expect(shouldAlarm(got(0), at(30 * 60), NOW)).toBe(true);
+    expect(shouldAlarm(got(110), at(30 * 60), NOW)).toBe(false);
   });
 
   it('a drill never alarms', () => {
-    expect(shouldAlarm(got('newer', 0, [0x0302], true), here, NOW)).toBe(false);
-    expect(shouldAlarm(got('newer', 0, [0x0302], true), undefined, NOW)).toBe(false);
+    expect(shouldAlarm(got(0, [0x0302], true), here, NOW)).toBe(false);
+    expect(shouldAlarm(got(0, [0x0302], true), undefined, NOW)).toBe(false);
   });
 });

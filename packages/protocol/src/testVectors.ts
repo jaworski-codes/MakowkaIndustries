@@ -1,3 +1,5 @@
+export { fromHex } from './hex';
+
 // SPEC.md test vectors, for tests and decoder/encoder mocks.
 // The test key is public: never put it on the demo trust list.
 
@@ -39,9 +41,3 @@ export const TEST_VECTORS = {
     ],
   },
 } as const;
-
-export function fromHex(hex: string): Uint8Array {
-  const out = new Uint8Array(hex.length >> 1);
-  for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.slice(2 * i, 2 * i + 2), 16);
-  return out;
-}

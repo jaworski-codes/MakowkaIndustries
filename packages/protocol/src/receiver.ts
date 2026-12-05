@@ -23,8 +23,6 @@ export function regionKey(keyId: number, regionId: string): string {
 }
 
 export interface ReceivedState {
-  /** `newer`: replaces the current state, may alarm. `same`: already accepted before (e.g. after a restart), show without alarm. */
-  order: 'newer' | 'same';
   regionKey: string;
   keyId: number;
   messageId: number;
@@ -35,7 +33,7 @@ export interface ReceivedState {
 
 export type ReceiveResult =
   | { kind: 'pending' } // frame stored, message not complete (or frame rejected)
-  | { kind: 'rejected'; status: Exclude<Status, 'verified'> | 'bad_content' | 'older' }
+  | { kind: 'rejected'; status: Exclude<Status, 'verified'> | 'bad_content' | 'older' | 'same' }
   | { kind: 'state'; received: ReceivedState };
 
 export interface ReceiverOptions {
@@ -70,12 +68,13 @@ export class Receiver {
     const key = regionKey(v.keyId!, state.regionId);
     const received = { issuedAt: v.issuedAt!, messageId: msg.header.messageId };
     const order = compareToMarker(this.markers.get(key), received);
-    if (order === 'older') return { kind: 'rejected', status: 'older' };
-    if (order === 'newer') this.markers.set(key, received);
+    // SPEC "Odbiór" step 4: equal to the marker → already loaded from storage, do nothing.
+    if (order !== 'newer') return { kind: 'rejected', status: order };
+    this.markers.set(key, received);
 
     return {
       kind: 'state',
-      received: { order, regionKey: key, keyId: v.keyId!, ...received, validUntil: v.validUntil!, state },
+      received: { regionKey: key, keyId: v.keyId!, ...received, validUntil: v.validUntil!, state },
     };
   }
 }
@@ -87,11 +86,11 @@ export interface PhonePosition extends LatLon {
 }
 
 /**
- * SPEC "Zasięg alertów": alarm only for a fresh verified state with alerts, never for a drill.
+ * SPEC "Zasięg alertów": alarm only for a newly accepted verified state with alerts, never for a drill.
  * A position older than 30 min counts as none; then R = 0 alarms and R > 0 does not.
  */
 export function shouldAlarm(r: ReceivedState, phone: PhonePosition | undefined, now: number): boolean {
-  if (r.order !== 'newer' || r.state.alerts.length === 0 || r.state.drill) return false;
+  if (r.state.alerts.length === 0 || r.state.drill) return false;
   if (phone === undefined || now - phone.fixedAt >= MAX_POSITION_AGE_S) return r.state.alertRadius === 0;
   return isWithinAlertRadius(r.state.center, r.state.alertRadius, phone);
 }

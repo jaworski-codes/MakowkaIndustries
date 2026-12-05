@@ -2,6 +2,7 @@ import type { Header } from './auth';
 import { parseFrame } from './frame';
 
 export const BUFFER_TTL_S = 300;
+export const MAX_BUFFERS = 64;
 
 export interface AssembledMessage {
   header: Header;
@@ -32,6 +33,7 @@ export class Assembler {
     const key = `${header.versionType}:${header.messageId}:${count}`;
     let buf = this.buffers.get(key);
     if (!buf) {
+      if (this.buffers.size >= MAX_BUFFERS) this.dropOldest();
       buf = { header, count, chunks: new Array(count).fill(undefined), touched: now };
       this.buffers.set(key, buf);
     }
@@ -52,6 +54,12 @@ export class Assembler {
 
   get pending(): number {
     return this.buffers.size;
+  }
+
+  private dropOldest(): void {
+    let oldest: [string, Buffer] | undefined;
+    for (const e of this.buffers) if (!oldest || e[1].touched < oldest[1].touched) oldest = e;
+    if (oldest) this.buffers.delete(oldest[0]);
   }
 
   private expire(now: number): void {
