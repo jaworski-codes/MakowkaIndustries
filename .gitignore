@@ -3,3 +3,6 @@ local/*
 CLAUDE.local.md
 node_modules/
 .DS_Store
+*.key
+*.key.enc
+keys/
