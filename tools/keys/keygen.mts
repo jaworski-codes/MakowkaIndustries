@@ -38,6 +38,6 @@ const { secretKey, publicKey } = generateKeyPair();
 const file = await encryptSecretKey(secretKey, password);
 await decryptSecretKey(file, password);
 mkdirSync('keys', { recursive: true });
-writeFileSync(OUT, file, { mode: 0o600 });
+writeFileSync(OUT, file, { mode: 0o600, flag: 'wx' });
 console.log(`Wrote ${OUT}. Keep it and the password out of the repo.`);
 console.log(`Public key (key ID 0x00) for the decoder trust list:\n${Buffer.from(publicKey).toString('hex')}`);
