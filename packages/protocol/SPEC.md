@@ -72,7 +72,7 @@ Odległość telefonu od środka: po kole wielkim (haversine, promień Ziemi 637
 **Alarm** (kolor, dźwięk, wibracja) włącza się **wtedy i tylko wtedy**, gdy:
 
 ```
-verified  ∧  ¬ĆWICZENIA  ∧  ( pozycja w promieniu  ∨  (brak pozycji ∧ R = 0) )
+verified  ∧  ¬ĆWICZENIA  ∧  nowy alert  ∧  ( pozycja w promieniu  ∨  (brak pozycji ∧ R = 0) )
 ```
 
 W każdym innym przypadku komunikat jest pokazany bez alarmu. Objaśnienia:
@@ -80,6 +80,7 @@ W każdym innym przypadku komunikat jest pokazany bez alarmu. Objaśnienia:
 - **Pozycja telefonu:** bieżąca z GPS, a bez niej ostatnia znana, jeśli ma **< 30 min** (aplikacja zapisuje ją trwale razem z czasem). Starsza pozycja = brak pozycji, bo telefon mógł się przemieścić. GPS działa bez internetu, ale w budynku często nie ma fixu.
 - **Brak pozycji i `R = 0`:** wiadomość lokalna usłyszana z głośnika oznacza, że telefon jest blisko, a cichy alert ewakuacji jest gorszy od alarmu na wyrost. Przy `R > 0` brak pozycji nie daje alarmu, żeby radio ogólnopolskie nie dzwoniło dla innego miasta. Obszar jest wtedy zaznaczony na mapie.
 - **Poza promieniem:** komunikat jako informacja o innym obszarze.
+- **Nowy alert:** wiadomość ma co najmniej jeden alert, który na tym telefonie jeszcze nie dał alarmu w bieżącym stanie rejonu. Telefon pamięta dla pary `(ID klucza, środek rejonu)` kody alertów, które już dały alarm, i zapisuje je razem ze znacznikiem i stanem (krok 4 „Odbioru”). Kod znika z tej listy, gdy alert znika ze stanu albo stan wygasa (krok 5), więc alert, który wróci, znowu daje alarm. Dzięki temu ponowne podpisanie stanu (co ~45 min) ani zmiana punktów nie dzwonią, a telefon, który wjechał w promień trwającego alertu, dostaje alarm. Brak alertów oznacza brak alarmu.
 - **ĆWICZENIA:** komunikat z wyraźną etykietą „ĆWICZENIA”, bez dźwięku i wibracji. Bit jest podpisany, więc nikt nie zamieni ćwiczeń w prawdziwy alarm ani odwrotnie.
 
 ### Strefa: 3 + 3 × `k` B
@@ -175,7 +176,7 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
    - **równa** znacznikowi: to ta sama wiadomość, np. po restarcie aplikacji, gdy `seen` jest pusty. Nic nie robimy: stan jest już wczytany z pamięci trwałej, a jeśli wygasł (krok 5), zostaje wygasły. Bez alarmu;
    - **starsza**: ignorujemy, bo to cofnięcie stanu (THREATS T13).
 
-   Znacznik i bieżący stan są zapisane trwale **razem, w jednym zapisie** (inaczej awaria między zapisami zostawi znacznik przed stanem i bieżąca wiadomość będzie ignorowana jako „równa”), więc przeżywają restart aplikacji. Znacznik zostaje też po wygaśnięciu stanu (krok 5). Aplikacja pokazuje czas wydania bieżącego stanu (np. „stan na 12:00”).
+   Znacznik, bieżący stan i lista alertów, które już dały alarm (sekcja „Zasięg alertów”), są zapisane trwale **razem, w jednym zapisie** (inaczej awaria między zapisami zostawi znacznik przed stanem i bieżąca wiadomość będzie ignorowana jako „równa”), więc przeżywają restart aplikacji. Znacznik zostaje też po wygaśnięciu stanu (krok 5). Aplikacja pokazuje czas wydania bieżącego stanu (np. „stan na 12:00”).
 
    API w `packages/protocol` (BHL-58): `compareToMarker(marker: { issuedAt, messageId } | undefined, received: { issuedAt, messageId }) → 'newer' | 'same' | 'older'`, gdzie `issuedAt` to sekundy unix jak w `VerifyResult`, a `messageId` pochodzi z nagłówka ramki. Składanie ramek i to porównanie to logika protokołu, więc ich testy (T9, T13) są w `packages/protocol`. Aplikacja tylko przechowuje znacznik i stan.
 5. Po końcu ważności stan rejonu wygasa: alerty i punkty przechodzą do historii.
