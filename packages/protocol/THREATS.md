@@ -1,6 +1,6 @@
 # THREATS.md: model zagrożeń Fali
 
-Format stopki i weryfikacji opisuje `SPEC.md`. Każdy atak oznaczony jako MVP ma test w `src/auth.test.ts` (nazwa testu zaczyna się od ID ataku).
+Format ramki, stopki, weryfikacji i reguły odbioru opisuje `SPEC.md`. Każdy atak oznaczony jako MVP ma test, którego nazwa zaczyna się od ID ataku: T1–T8 w `src/auth.test.ts`, T9 i T13 w implementacji odbioru (BHL-58 / BHL-73).
 
 ## Klucze i kto je ma
 
@@ -28,9 +28,17 @@ Aplikacja nie przyjmuje kluczy przez dźwięk. Nowy nadawca oznacza nowy build a
 | T10 | Wyciek klucza prywatnego | szyfrowanie pliku hasłem; odwołania kluczy poza MVP | — | nie |
 | T11 | Zagłuszanie | brak (fizyka) | brak odbioru | nie |
 | T12 | Fałszywa aplikacja z podmienioną listą kluczy | dystrybucja przez sklep; poza zakresem protokołu | — | nie |
+| T13 | Cofnięcie stanu rejonu: zagłuszenie bieżącej pętli i odtworzenie starszej, wciąż ważnej wiadomości STAN (np. pustej, czyli „nic nie obowiązuje”) | telefon trzyma znacznik najnowszego `(czas wydania, ID wiadomości)` dla każdej pary `(ID klucza, rejon)`, **także po wygaśnięciu stanu i po restarcie** (zapis na dysku), i ignoruje wszystko starsze; UI pokazuje czas wydania stanu („stan na 12:00”) | starsza wiadomość ignorowana; okno ataku tylko dla telefonu, który nie odebrał jeszcze nowszej, i najwyżej na czas ważności | tak (test w BHL-58 / BHL-73) |
+| T14 | Zatruwanie składania: wstrzykiwanie w każdej pętli fałszywej ramki z tym samym ID wiadomości i numerem, żeby prawdziwa wiadomość nigdy się nie złożyła | brak; nowsza ramka zastępuje starszą w buforze, a złożona wiadomość nie przechodzi `verify()` | brak odbioru, nigdy fałszywy komunikat (skutek jak T11, koszt podobny) | nie |
+| T15 | Zalewanie: dużo ramek z różnymi ID (bufory składania) albo pełnych podróbek z zaufanym ID klucza (weryfikacje BLS) | przepustowość modemu (ok. 1 ramka/s), usuwanie buforów po 5 min bez nowej ramki | najwyżej kilkaset buforów (setki KB) i kilka weryfikacji na sekundę | nie |
 
 ## Znane ograniczenia
 
 - **Powtórka w czasie ważności niesie prawdziwą treść.** Podpis nie odróżni jej od retransmisji nadawcy. `seen` chroni tylko przed podwójnym alarmem, a po restarcie aplikacji jest pusty, więc wtedy powtórka da jeszcze jeden alarm.
 - **Zegar telefonu.** Bez sieci telefon liczy czas z własnego zegara. Jeśli zegar uciekł o więcej niż ±5 min, prawdziwy komunikat dostanie `invalid` lub `expired`. To błąd bezpieczny, bo nie wywoła alarmu.
-- **Wydajność.** Weryfikacja BLS trwa na laptopie ok. 35 ms w Node z JIT i ok. 51 ms bez JIT (`node --jitless`, najbliższy odpowiednik Hermesa). Na iPhonie szacunkowo 0,1–0,3 s. **Na urządzeniu jeszcze niezmierzone.**
+- **Wydajność.** Weryfikacja BLS trwa na laptopie ok. 35 ms w Node z JIT i ok. 51 ms bez JIT (`node --jitless`, najbliższy odpowiednik Hermesa). Na iPhonie szacunkowo 0,1–0,3 s, niemierzone (decyzja zespołu).
+- **Zweryfikowany stan może zdjąć alarm.** Od kiedy nowszy STAN zastępuje starszy w całości, atak T13 może pokazać prawdziwe, ale nieaktualne „nic nie obowiązuje” na telefonie, który nie odebrał nowszej wiadomości. To jedyny przypadek, w którym atak daje coś więcej niż brak odbioru. Dlatego znacznik najnowszego stanu musi przeżyć restart i wygaśnięcie, a UI musi pokazywać wiek stanu.
+- **Jeden licznik ID na klucz.** ID wiadomości z licznika jest unikalne tylko wtedy, gdy kluczem podpisuje jeden encoder z jednym licznikiem. Dwa encodery z tym samym kluczem mogą wydać to samo ID w tej samej minucie: drugi komunikat dostanie `replayed`, a remis w porównaniu stanów będzie przypadkowy.
+- **Klucze nie mają zakresu rejonów.** Każdy zaufany klucz może nadać stan dowolnego rejonu. W demo jest jeden klucz, więc to bez znaczenia. Obrona nie kosztuje bajtów: przy kluczu na liście w aplikacji można trzymać listę dozwolonych rejonów (dawny status `out_of_scope`).
+- **Wyciek klucza a pętla nadawania (część T10).** Pętla powtarza identyczne bajty z pierwotnym czasem wydania. Atakujący z wykradzionym kluczem podpisuje wiadomość z czasem „teraz”, więc wygrywa z prawdziwą do jej następnego przepodpisania (zmiana stanu albo < 15 min ważności).
+- **Delegacja kluczy (poza v1).** Wiadomość z kluczem publicznym BLS (96 B) plus polami i stopką (53 B) nie zmieści się w 136 B danych jednej ramki, więc zajmie 2 ramki.
