@@ -144,7 +144,7 @@ Ktoś nagrywa prawdziwy komunikat i odtwarza go później. Podpis tego nie wykry
 - **Po upływie ważności:** czas wydania i ważność są podpisane, więc odtworzenie starego nagrania daje `expired`. Stąd ważność w każdym komunikacie zamiast komunikatów „na zawsze”.
 - **W czasie ważności:** telefon pamięta w `seen` klucz `(ID klucza, ID wiadomości, czas wydania)` każdego zweryfikowanego komunikatu. Drugi odbiór daje `replayed`. `verify()` sam usuwa z `seen` wpisy, które już by wygasły, więc pamięć nie rośnie bez końca.
 
-Uczciwie: w czasie ważności powtórka niesie **prawdziwą** treść, którą nadawca rzeczywiście wydał. Szkodą byłoby tylko ponowne wywołanie alarmu, i to blokujemy. Odróżnić powtórkę atakującego od celowej retransmisji nadawcy się nie da i nie jest to potrzebne. Po restarcie aplikacji `seen` jest pusty, więc powtórka da wtedy jeszcze jeden alarm. Akceptujemy to, bo treść jest prawdziwa.
+Uczciwie: w czasie ważności powtórka niesie **prawdziwą** treść, którą nadawca rzeczywiście wydał. Szkodą byłoby tylko ponowne wywołanie alarmu, i to blokujemy. Odróżnić powtórkę atakującego od celowej retransmisji nadawcy się nie da i nie jest to potrzebne. Po restarcie aplikacji `seen` jest pusty, ale znacznik najnowszego stanu jest na dysku, więc powtórka tej samej wiadomości nie daje drugiego alarmu (patrz niżej).
 
 Klucz w `seen` zawiera czas wydania, żeby ID wiadomości (2 B) mogło się powtarzać w dłuższym okresie. Stąd wymóg: unikalne ID w obrębie klucza i minuty. Po #12 i #15 encoder bierze ID z licznika, co spełnia wymóg, o ile jeden klucz ma jeden licznik.
 
