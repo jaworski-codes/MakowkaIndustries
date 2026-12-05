@@ -1,6 +1,6 @@
 import { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Constants from 'expo-constants';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, spacing } from '../../theme/tokens';
 
 type Props = {
@@ -11,18 +11,17 @@ type Props = {
 
 export function ScreenLayout({ header, tabs, children }: Props) {
   return (
-    <View style={styles.screen}>
+    <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
       {header}
       <View style={styles.tabs}>{tabs}</View>
       <View style={styles.content}>{children}</View>
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    paddingTop: Constants.statusBarHeight,
     backgroundColor: colors.background,
   },
   tabs: {
