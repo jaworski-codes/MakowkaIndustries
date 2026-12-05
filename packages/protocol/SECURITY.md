@@ -144,9 +144,21 @@ Ktoś nagrywa prawdziwy komunikat i odtwarza go później. Podpis tego nie wykry
 - **Po upływie ważności:** czas wydania i ważność są podpisane, więc odtworzenie starego nagrania daje `expired`. Stąd ważność w każdym komunikacie zamiast komunikatów „na zawsze”.
 - **W czasie ważności:** telefon pamięta w `seen` klucz `(ID klucza, ID wiadomości, czas wydania)` każdego zweryfikowanego komunikatu. Drugi odbiór daje `replayed`. `verify()` sam usuwa z `seen` wpisy, które już by wygasły, więc pamięć nie rośnie bez końca.
 
-Uczciwie: w czasie ważności powtórka niesie **prawdziwą** treść, którą nadawca rzeczywiście wydał. Szkodą byłoby tylko ponowne wywołanie alarmu, i to blokujemy. Odróżnić powtórkę atakującego od celowej retransmisji nadawcy się nie da i nie jest to potrzebne. Po restarcie aplikacji `seen` jest pusty, więc powtórka da wtedy jeszcze jeden alarm. Akceptujemy to, bo treść jest prawdziwa.
+Uczciwie: w czasie ważności powtórka niesie **prawdziwą** treść, którą nadawca rzeczywiście wydał. Szkodą byłoby tylko ponowne wywołanie alarmu, i to blokujemy. Odróżnić powtórkę atakującego od celowej retransmisji nadawcy się nie da i nie jest to potrzebne. Po restarcie aplikacji `seen` jest pusty, ale znacznik najnowszego stanu jest na dysku, więc powtórka tej samej wiadomości nie daje drugiego alarmu (patrz niżej).
 
-Klucz w `seen` zawiera czas wydania, żeby ID wiadomości (2 B, losowe) mogło się powtarzać w dłuższym okresie. Stąd wymóg: unikalne ID w obrębie klucza i minuty.
+Klucz w `seen` zawiera czas wydania, żeby ID wiadomości (2 B) mogło się powtarzać w dłuższym okresie. Stąd wymóg: unikalne ID w obrębie klucza i minuty. Po #12 i #15 encoder bierze ID z licznika, co spełnia wymóg, o ile jeden klucz ma jeden licznik.
+
+### Powtórka starszego stanu rejonu (T13)
+
+Od BHL-58 jest jeden typ wiadomości: STAN, czyli cały stan rejonu. Nowsza wiadomość zastępuje starszą w całości, a pusta kończy wszystkie alerty. To otwiera atak, którego wcześniej nie było. O 12:00 RCB nadaje pusty stan, o 12:10 ewakuację. Atakujący zagłusza prawdziwą pętlę i odtwarza nagranie z 12:00. Telefon, który nie odebrał jeszcze wiadomości z 12:10, pokazuje **zweryfikowane** „nic nie obowiązuje”. To gorsze niż brak odbioru, bo wygląda jak potwierdzenie bezpieczeństwa.
+
+Obrona:
+- Telefon trzyma dla każdej pary `(ID klucza, środek rejonu)` znacznik najnowszego `(czas wydania, ID wiadomości)` i ignoruje wszystko starsze.
+- Znacznik zostaje **po wygaśnięciu stanu**. Inaczej po wygaśnięciu krótkiej wiadomości dałoby się wrócić do starszej z dłuższą ważnością.
+- Znacznik i bieżący stan zostają **po restarcie aplikacji**, bo są zapisane na dysku. Wiadomość równa znacznikowi (ta sama, którą encoder powtarza w pętli) przywraca stan bez ponownego alarmu.
+- UI pokazuje czas wydania stanu („stan na 12:00”), żeby nieaktualny stan nie wyglądał na bieżący.
+
+Reguła jest w SPEC, „Odbiór” krok 4 (PR #15). Porównanie ze znacznikiem jest logiką protokołu, więc implementacja i test T13 są w `packages/protocol`, a aplikacja tylko przechowuje znacznik. Zostaje okno dla telefonu, który nowszej wiadomości jeszcze nie słyszał, najwyżej do końca ważności starszej wiadomości + 5 min tolerancji (domyślnie ok. 65 min).
 
 ## 9. Klucze i kto je ma
 
@@ -180,7 +192,8 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 ## 11. Czego zabezpieczenie nie robi
 
 - **Wyciek klucza prywatnego:** kto ma klucz, ten podpisze wszystko. Obrona to szyfrowanie pliku i odwołania (poza MVP).
-- **Zagłuszanie:** fizyki nie obejdziemy. Komunikat po prostu nie dotrze, ale też nie da fałszywego alarmu.
+- **Zagłuszanie:** fizyki nie obejdziemy. Komunikat po prostu nie dotrze, ale też nie da fałszywego alarmu. Ten sam skutek ma wstrzykiwanie śmieciowych ramek do składania (T14).
+- **Zdjęcie alarmu starszym stanem (T13):** to jedyny atak bez wycieku klucza i bez błędu nadawcy, który daje więcej niż brak odbioru, czyli zweryfikowany, ale nieaktualny stan. Ograniczamy go do telefonów, które nie słyszały nowszej wiadomości, i do czasu ważności (rozdział 8).
 - **Fałszywa aplikacja z podmienioną listą kluczy:** to poza protokołem, chroni przed tym dystrybucja aplikacji.
 - **Poufność:** komunikaty są publiczne z natury, więc nic nie szyfrujemy. Gwarantujemy autentyczność, nie tajność.
 - **Zły zegar telefonu (ponad ±5 min):** prawdziwy komunikat dostanie `invalid` albo `expired`. To błąd w bezpieczną stronę, bo nie wywoła alarmu, ale też niczego nie pokaże.
@@ -194,3 +207,4 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 | BHL-60, review #9 | Układ bitów nagłówka zostaje przy BHL-58 (Karol), SPEC wymienia tylko pola podpisane; pusta treść → `malformed`; przycinanie `seen` | PR #9 |
 | BHL-60, review #10 | `sign()` odrzuca pola spoza zakresu; wymóg unikalnego ID na klucz i minutę | PR #9, PR #10 |
 | BHL-60 | Pomiar weryfikacji na iPhonie pominięty | Linear BHL-60 |
+| BHL-72 | Przegląd reguł STAN z BHL-58: nowe ataki T13–T15, znacznik najnowszego stanu trwały po wygaśnięciu i restarcie, jeden licznik ID na klucz | THREATS.md, PR #12 |

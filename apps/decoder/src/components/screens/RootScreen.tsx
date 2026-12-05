@@ -1,0 +1,32 @@
+import { useState } from 'react';
+import { AppHeader } from '../molecules/AppHeader';
+import { Language } from '../molecules/LanguageSwitch';
+import { TabBar } from '../molecules/TabBar';
+import { ScreenLayout } from '../templates/ScreenLayout';
+import { HistoryScreen } from './HistoryScreen';
+import { MapScreen } from './MapScreen';
+import { ScheduleScreen } from './ScheduleScreen';
+
+type Tab = 'map' | 'schedule' | 'history';
+
+const tabs: { value: Tab; label: string }[] = [
+  { value: 'map', label: 'Mapa' },
+  { value: 'schedule', label: 'Harmonogram' },
+  { value: 'history', label: 'Historia' },
+];
+
+export function RootScreen() {
+  const [tab, setTab] = useState<Tab>('map');
+  const [language, setLanguage] = useState<Language>('pl');
+
+  return (
+    <ScreenLayout
+      header={<AppHeader receivedAt={null} language={language} onLanguageChange={setLanguage} />}
+      tabs={<TabBar tabs={tabs} value={tab} onChange={setTab} />}
+    >
+      {tab === 'map' && <MapScreen />}
+      {tab === 'schedule' && <ScheduleScreen />}
+      {tab === 'history' && <HistoryScreen />}
+    </ScreenLayout>
+  );
+}
