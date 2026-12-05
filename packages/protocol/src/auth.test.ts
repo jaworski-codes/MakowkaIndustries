@@ -22,11 +22,6 @@ const V = {
 const trusted = new Map([[0, V.publicKey]]);
 const status = (body: Uint8Array = V.body, header = V.header, now = V.issuedAt, keys = trusted, seen?: Map<string, number>) =>
   verify(header, body, keys, now, seen).status;
-const flip = (bytes: Uint8Array, i: number) => {
-  const c = bytes.slice();
-  c[i] ^= 0x01;
-  return c;
-};
 
 describe('test vector 1', () => {
   it('derives the public key from the seed', () => {
@@ -61,13 +56,19 @@ describe('attacks (THREATS.md)', () => {
     expect(status(forged)).toBe('invalid');
   });
 
-  it('T2 tampering: any flipped bit in content, footer or signed header → invalid', () => {
+  it('T2 tampering: every flipped bit in content, footer or signed header → invalid (SPEC exceptions)', () => {
+    const keyIdAt = V.content.length;
+    const validityAt = V.content.length + 4;
     for (let i = 0; i < V.body.length; i++) {
-      const s = status(flip(V.body, i));
-      expect(['invalid', 'unknown_sender', 'malformed'], `byte ${i}`).toContain(s);
+      for (let bit = 0; bit < 8; bit++) {
+        const c = V.body.slice();
+        c[i] ^= 1 << bit;
+        const expected = i === keyIdAt ? 'unknown_sender' : c[i] === 0 && i === validityAt ? 'malformed' : 'invalid';
+        expect(status(c), `byte ${i} bit ${bit}`).toBe(expected);
+      }
     }
-    expect(status(V.body, { ...V.header, versionType: 0x12 })).toBe('invalid');
-    expect(status(V.body, { ...V.header, messageId: 0x1235 })).toBe('invalid');
+    for (let bit = 0; bit < 4; bit++) expect(status(V.body, { ...V.header, versionType: 0x11 ^ (1 << bit) })).toBe('invalid');
+    for (let bit = 0; bit < 16; bit++) expect(status(V.body, { ...V.header, messageId: 0x1234 ^ (1 << bit) })).toBe('invalid');
   });
 
   it('T3 replay after expiry (with clock tolerance) → expired', () => {
@@ -122,6 +123,7 @@ describe('attacks (THREATS.md)', () => {
     let x = 1;
     for (let n = 0; n < 50; n++) {
       const junk = Uint8Array.from({ length: 53 + n }, () => (x = (x * 1103515245 + 12345) >>> 0) >>> 24);
+      junk[junk.length - 53] = 0; // trusted key id, so junk reaches the signature check
       junk[junk.length - 49] = 1;
       expect(() => verify(V.header, junk, trusted, V.issuedAt)).not.toThrow();
     }
@@ -136,6 +138,9 @@ describe('sign() input validation', () => {
     expect(() => sign(V.header, V.content, { keyId: 0, issuedAt: 0, validMinutes: 60 }, sk)).toThrow();
     expect(() => sign(V.header, V.content, { keyId: 0, issuedAt: V.issuedAt, validMinutes: 0 }, sk)).toThrow();
     expect(() => sign(V.header, V.content, { keyId: 0, issuedAt: V.issuedAt, validMinutes: 3826 }, sk)).toThrow();
+    expect(() => sign(V.header, V.content, { keyId: 0, issuedAt: V.issuedAt, validMinutes: 0.5 }, sk)).toThrow();
+    expect(() => sign({ ...V.header, messageId: 0x10000 }, V.content, { keyId: 0, issuedAt: V.issuedAt, validMinutes: 60 }, sk)).toThrow();
+    expect(() => sign({ ...V.header, versionType: 0x100 }, V.content, { keyId: 0, issuedAt: V.issuedAt, validMinutes: 60 }, sk)).toThrow();
   });
 
   it('rounds validity up to 15-minute units', () => {

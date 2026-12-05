@@ -38,11 +38,16 @@ export function generateKeyPair(seed?: Uint8Array): { secretKey: Uint8Array; pub
   return { secretKey, publicKey: publicKey.toBytes() };
 }
 
-/** Returns the message body: content ‖ footer (keyId u8 | issued u24 | validity u8 | signature 48 B). */
+// body = content ‖ footer (keyId u8 | issued u24 | validity u8 | signature 48 B)
 export function sign(header: Header, content: Uint8Array, input: SignInput, secretKey: Uint8Array): Uint8Array {
   const issuedMin = Math.floor((input.issuedAt - EPOCH) / 60);
   const validity = Math.ceil(input.validMinutes / VALIDITY_UNIT_MIN);
   if (content.length === 0) throw new RangeError('content must not be empty');
+  if (!isByte(header.versionType)) throw new RangeError(`versionType out of range: ${header.versionType}`);
+  if (!Number.isInteger(header.messageId) || header.messageId < 0 || header.messageId > 0xffff) {
+    throw new RangeError(`messageId out of range: ${header.messageId}`);
+  }
+  if (!Number.isInteger(input.validMinutes)) throw new RangeError(`validMinutes not an integer: ${input.validMinutes}`);
   if (!isByte(input.keyId)) throw new RangeError(`keyId out of range: ${input.keyId}`);
   if (!Number.isInteger(issuedMin) || issuedMin < 0 || issuedMin > 0xffffff) {
     throw new RangeError(`issuedAt out of range: ${input.issuedAt}`);
@@ -65,11 +70,6 @@ export function sign(header: Header, content: Uint8Array, input: SignInput, secr
   return body;
 }
 
-/**
- * Never throws on garbage input. `seen` (key → validUntil) remembers verified messages so a
- * re-broadcast or recorded replay within its validity window is reported as `replayed`, not
- * alarmed twice. Entries that would already be `expired` are pruned on every call.
- */
 export function verify(
   header: Header,
   body: Uint8Array,
