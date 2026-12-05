@@ -160,10 +160,14 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 1. Ramkę odrzucamy, gdy: ma < 5 B, wersja ≠ `1`, typ ≠ `1`, nr = `0`, liczba = `0`, nr > liczba, albo ramka inna niż ostatnia ma ≠ 136 B danych.
 2. Bufor składania: klucz `(wersja|typ, ID wiadomości, liczba ramek)`, w nim kawałek dla każdego nr (nowszy zastępuje starszy). Bufory bez nowej ramki przez 5 min usuwamy.
 3. Gdy są wszystkie nr `1..liczba`, sklejamy je i wołamy `verify()` (część bezpieczeństwa). Przy `invalid` albo `malformed` czyścimy bufor i czekamy na kolejne powtórzenie.
-4. Po `replayed` nic nie robimy (ten stan już jest). Po `verified` parsujemy treść. Stan rejonu przechowujemy per `(ID klucza, środek rejonu)`. Nowy stan zastępuje bieżący, gdy ma późniejszy czas wydania, a przy równym czasie: wyższe ID wiadomości. Starszy stan ignorujemy (nie pokazujemy).
-   - Porównujemy ze **znacznikiem** najnowszego przyjętego `(czas wydania, ID wiadomości)` dla pary `(ID klucza, środek rejonu)`, a nie tylko z pokazywanym stanem. Znacznik zostaje po wygaśnięciu stanu (krok 5) i jest zapisany trwale, więc przeżywa restart aplikacji. Bez tego da się cofnąć stan powtórką starszej, wciąż ważnej wiadomości (THREATS T13).
-   - Aplikacja pokazuje czas wydania bieżącego stanu (np. „stan na 12:00”).
-   - Porównanie ze znacznikiem i składanie ramek to logika protokołu: implementacja i testy (T9, T13) są w `packages/protocol`, a aplikacja tylko przechowuje znacznik.
+4. Po `replayed` nic nie robimy (ten stan już jest). Po `verified` parsujemy treść. Błędna treść (sekcja „Treść typu 1”): wiadomość ignorujemy w całości, znacznik się nie zmienia. Poprawną treść porównujemy przez `(czas wydania, ID wiadomości)` ze **znacznikiem**, czyli najnowszą kiedykolwiek przyjętą wiadomością dla pary `(ID klucza, środek rejonu)`:
+   - **nowsza** (późniejszy czas wydania, a przy równym czasie wyższe ID wiadomości) albo brak znacznika: stan zastępuje bieżący, znacznik się przesuwa, alarm według sekcji „Zasięg alertów”;
+   - **równa** znacznikowi: to ta sama wiadomość, np. po restarcie aplikacji, gdy `seen` jest pusty. Jeśli jej stan nie jest pokazany, pokazujemy go **bez alarmu**. Poza tym nic;
+   - **starsza**: ignorujemy, bo to cofnięcie stanu (THREATS T13).
+
+   Znacznik i bieżący stan są zapisane trwale, więc przeżywają restart aplikacji. Znacznik zostaje też po wygaśnięciu stanu (krok 5). Aplikacja pokazuje czas wydania bieżącego stanu (np. „stan na 12:00”).
+
+   API w `packages/protocol` (BHL-58): `compareToMarker(marker: { issuedAt, messageId } | undefined, received: { issuedAt, messageId }) → 'newer' | 'same' | 'older'`. Składanie ramek i to porównanie to logika protokołu, więc ich testy (T9, T13) są w `packages/protocol`. Aplikacja tylko przechowuje znacznik i stan.
 5. Po końcu ważności stan rejonu wygasa: alerty i punkty przechodzą do historii.
 
 ## Czas nadania
