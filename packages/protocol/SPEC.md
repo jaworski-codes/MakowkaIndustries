@@ -22,17 +22,20 @@ Wiadomość (maks. 15 × 136 = 2040 B) jest cięta po kolei na kawałki po 136 B
 
 ## Treść typu 1: STAN rejonu
 
-Jedna wiadomość niesie **cały aktualny stan rejonu**: aktywne alerty i punkty. Nowsza wiadomość zastępuje poprzednią w całości (sekcja „Odbiór”), więc alert, którego nie ma w nowej wiadomości, jest zakończony. Nie ma osobnych komunikatów „zamknij alert”.
+Jedna wiadomość niesie **cały aktualny stan rejonu**: aktywne alerty, strefy i punkty. Nowsza wiadomość zastępuje poprzednią w całości (sekcja „Odbiór”), więc alert, którego nie ma w nowej wiadomości, jest zakończony. Nie ma osobnych komunikatów „zamknij alert”.
 
 | Offset | Pole | B | Kodowanie |
 |---|---|---|---|
 | 0 | środek rejonu | 6 | szerokość i długość geograficzna, sekcja „Rejon” |
 | 6 | flagi | 1 | bit 7: **ĆWICZENIA**; bity 6–0: **promień alertów** `R` (sekcja „Zasięg alertów”) |
-| 7 | liczba alertów `nA` | 1 | `0..255` |
+| 7 | liczniki | 1 | bity 7–4: liczba stref `nS` (`0..15`), bity 3–0: liczba alertów `nA` (`0..15`) |
 | 8 | alerty | 2 × `nA` | `u16` kod alertu (tabela niżej), bez powtórzeń; kolejność = kolejność wyświetlania (najważniejszy pierwszy) |
-| 8 + 2·`nA` | punkty | 6 × `nP` | do końca treści; `nP` = reszta / 6 |
+| 8 + 2·`nA` | strefy | zmienna | `nS` stref po kolei, sekcja „Strefa” |
+| za strefami | punkty | 6 × `nP` | do końca treści; `nP` = reszta / 6 |
 
-Liczby punktów nie przesyłamy, wynika z długości treści. Treść ma co najmniej 8 B (`nA = 0` i brak punktów = w rejonie nic nie obowiązuje). Jeśli treść ma < 8 B albo reszta po alertach nie dzieli się przez 6, treść jest błędna: odbiorca nic nie pokazuje (jak `malformed`).
+Liczby punktów nie przesyłamy, wynika z długości treści. Treść ma co najmniej 8 B (`nS = nA = 0` i brak punktów = w rejonie nic nie obowiązuje). Treść jest błędna, gdy ma < 8 B, gdy strefy wychodzą poza treść, gdy strefa ma < 3 narożniki albo gdy reszta po strefach nie dzieli się przez 6. Wtedy odbiorca nic nie pokazuje (jak `malformed`).
+
+Limit 15 alertów i 15 stref na rejon wystarcza (kodów alertów jest dziś 33), a dzięki temu oba liczniki mieszczą się w jednym bajcie.
 
 ### Rejon
 
@@ -70,7 +73,22 @@ Odległość telefonu od środka: po kole wielkim (haversine, promień Ziemi 637
 - Brak pozycji (GPS działa bez internetu, ale może nie mieć fixu): komunikat pokazany bez alarmu, z obszarem zaznaczonym na mapie.
 - Telefon poza promieniem: komunikat bez alarmu, jako informacja o innym obszarze.
 
+### Strefa: 3 + 3 × `k` B
 
+Strefa zagrożenia to wielokąt na mapie, np. obszar zalany albo skażony.
+
+| Offset | Pole | B | Kodowanie |
+|---|---|---|---|
+| 0 | rodzaj | 2 | `u16` kod alertu (tabela „Kody alertów”), np. `0x0401` = zagrożenie powodziowe |
+| 2 | liczba narożników `k` | 1 | `3..255` |
+| 3 | narożniki | 3 × `k` | każdy jak położenie punktu: `dx`, `dy` po 12 bitów, w 10 m od środka rejonu |
+
+- Narożniki w kolejności obrysu. Ostatni łączy się z pierwszym, nie powtarzamy go. Aplikacja wypełnia wielokąt regułą parzystości (even-odd), więc samoprzecięcie nie psuje odbioru.
+- Narożniki leżą w ±20 km od środka, jak punkty.
+- Strefa sama nie włącza alarmu. Alarm wynika z alertów (sekcja „Zasięg alertów”). Aplikacja może pokazać „jesteś w strefie”, gdy zna pozycję telefonu.
+- Koszt: 4 narożniki = 15 B (~0,5 s), 10 = 33 B (~1,1 s), 20 = 63 B (~2,1 s). Protokół nie ogranicza `k` poniżej 255. Konsola nadawcy pokazuje szacowany czas nadania przy rysowaniu.
+
+### Punkt: 6 B
 
 | Offset | Pole | B | Kodowanie |
 |---|---|---|---|
@@ -152,6 +170,7 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 | 1 alert | 10 B | 67 B | 1 | ~3,1 s |
 | 2 alerty + 2 punkty (wektor 2) | 24 B | 81 B | 1 | ~3,6 s |
 | 4 alerty + 20 punktów (wektor 3) | 136 B | 197 B | 2 | ~8,3 s |
+| 2 alerty + strefa (4 narożniki) + 1 punkt (wektor 4) | 33 B | 90 B | 1 | ~3,9 s |
 | maks. w 1 ramce | 83 B | 140 B | 1 | ~5,5 s |
 | maks. w 2 ramkach | 219 B | 280 B | 2 | ~11 s |
 
@@ -238,11 +257,11 @@ Oczekiwane wyniki, gdy lista zaufanych kluczy zawiera **tylko** klucz testowy po
   - bit w ważności, który daje `00` (u nas `04` → `00`) → `malformed`,
   - bit w wersji → `malformed` (nieznana wersja).
 
-## Wektory testowe 2 i 3 (ramka i treść STAN)
+## Wektory testowe 2–4 (ramka i treść STAN)
 
-Ten sam klucz testowy pod ID `0x00`, czas wydania `0775b0` (`2026-12-06T12:00:00Z`), ważność `04` (60 min), `wersja|typ = 11`. Przy `now = 1796558400` oba dają `verified`.
+Ten sam klucz testowy pod ID `0x00`, czas wydania `0775b0` (`2026-12-06T12:00:00Z`), ważność `04` (60 min), `wersja|typ = 11`. Przy `now = 1796558400` wszystkie dają `verified`.
 
-Środek rejonu w obu wektorach: `52.2297°N 21.0122°E` → `4a4841 0ef127`. Flagi `00`: bez ćwiczeń, `R = 0` (20 km).
+Środek rejonu we wszystkich wektorach: `52.2297°N 21.0122°E` → `4a4841 0ef127`. Flagi `00`: bez ćwiczeń, `R = 0` (20 km).
 
 **Wektor 2:** bez flag, alerty `0x0401`, `0x0402`, punkty:
 - woda, `dx = +350 m`, `dy = −1200 m` → położenie `023f88`, czynny 8:00–20:00 → `10a0`
@@ -274,3 +293,13 @@ Oczekiwane przy składaniu wektora 3:
 - ramki w kolejności 2, 1 → ta sama wiadomość, `verified`
 - sama ramka 1 → brak wyniku (czeka na ramkę 2)
 - dane ramki 1 podmienione w nagłówku na `11` (ramka 1 z 1) → inny bufor, sklejony od razu; `verify()` → `unknown_sender` (bajt, który trafia na ID klucza, to `0x04`); nigdy `verified`
+
+**Wektor 4 (strefa):** alerty `0x0302` (natychmiastowa ewakuacja), `0x0401`; liczniki `12` (`nS = 1`, `nA = 2`); strefa `0x0401` o 4 narożnikach `(−1500, −800)`, `(+1200, −800)`, `(+1500, +900)`, `(−1300, +1100)` m; punkt zbiórki `dx = 0`, `dy = +2500 m`, czynny całą dobę.
+
+```
+ID wiadomości: 0003
+treść (33 B):  4a48410ef127 00 12 0302 0401 0401 04 f6afb0 078fb0 09605a f7e06e 090000fa3ffc
+podpis:        ad1aaf735ab1f2f735558b04b3ef151ec98c13bf70993936a94e01e75ec927acf288837f93919e445cdf9d644a38c581
+ramka 1/1 (90 B):
+110003114a48410ef127001203020401040104f6afb0078fb009605af7e06e090000fa3ffc000775b004ad1aaf735ab1f2f735558b04b3ef151ec98c13bf70993936a94e01e75ec927acf288837f93919e445cdf9d644a38c581
+```
