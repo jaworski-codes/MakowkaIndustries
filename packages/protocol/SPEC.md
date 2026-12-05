@@ -3,7 +3,7 @@
 Kontrakt encoder ↔ decoder. Zmiana tylko osobnym PR-em `[PROTO]` (CLAUDE.md, sekcja 7).
 Wszystkie liczby wielobajtowe są **big-endian**, bez znaku.
 
-> Stan: plik zawiera **część bezpieczeństwa** (BHL-60, właściciel: Łukasz). Nagłówek ramki, ramkowanie i treść typów definiuje BHL-58 (Karol).
+> Stan: plik zawiera **część bezpieczeństwa** (BHL-60, właściciel: Łukasz). Nagłówek ramki, ramkowanie i treść typów definiuje BHL-58 (Karol). Uzasadnienie decyzji: `SECURITY.md`.
 
 ## Pola nagłówka objęte podpisem
 
