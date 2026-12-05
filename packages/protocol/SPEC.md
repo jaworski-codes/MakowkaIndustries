@@ -1,7 +1,7 @@
 # SPEC.md: format ramki Fali (v1)
 
 Kontrakt encoder ↔ decoder. Zmiana tylko osobnym PR-em `[PROTO]` (CLAUDE.md, sekcja 7).
-Wszystkie liczby wielobajtowe są **big-endian**, bez znaku, chyba że napisano inaczej.
+Wszystkie liczby wielobajtowe są **big-endian**, bez znaku, chyba że napisano inaczej (decyzja w BHL-27).
 
 > Stan: ten plik zawiera na razie tylko **stopkę bezpieczeństwa i zakres podpisu** (BHL-27).
 > Nagłówek ramki, ramkowanie i treść poszczególnych typów dopisuje BHL-23. Pola nagłówka poniżej są przepisane z arkusza „Fala – protokół v1 (pola)”, żeby dało się zdefiniować podpis.
@@ -22,7 +22,7 @@ Strumień wiadomości to `treść ‖ stopka`. Jest cięty na ramki, a każda ra
 |---|---|---|---|
 | 0 | ID nadawcy | 2 | `0x0000` = RCB, pozostałe z listy zaufanych kluczy |
 | 2 | czas wydania | 4 | unix, sekundy (UTC) |
-| 6 | ważność | 2 | minuty od wydania, `1..65535` (ok. 45 dni). `0` = błąd formatu |
+| 6 | ważność | 2 | minuty od wydania, `1..65535` (ok. 45 dni). `0` → `malformed` |
 | 8 | podpis | 64 | Ed25519 (RFC 8032, czysty, bez prehash) |
 
 ## Co jest podpisane
@@ -37,11 +37,13 @@ signed = "FALA1" ‖ wersja|typ ‖ ID wiadomości ‖ treść ‖ ID nadawcy �
 
 ## Weryfikacja (kolejność, BHL-29)
 
-1. komplet ramek → 2. format (długość ≥ 72 B, znana wersja, ważność ≠ 0) → 3. znany nadawca → 4. podpis → 5. zakres (rejon w bboxie, typ w masce) → 6. czas.
+1. komplet ramek → 2. format (długość ≥ 72 B, znana wersja, ważność ≠ 0; inaczej `malformed`) → 3. znany nadawca (`unknown_sender`) → 4. podpis (`invalid`) → 5. zakres: rejon w bboxie, typ w masce (`out_of_scope`) → 6. czas.
+
+Statusy: `verified`, `expired`, `out_of_scope`, `unknown_sender`, `invalid`, `malformed`. Żaden poza `verified` nie wywołuje alarmu.
 
 Czas, gdzie `T = 300 s` to tolerancja zegara:
 
-- `now < czas_wydania − T` → komunikat z przyszłości, **otwarte pytanie** poniżej,
+- `now < czas_wydania − T` → `invalid` (podróbka albo zły zegar nadawcy, THREATS T16),
 - `now > czas_wydania + ważność·60 + T` → `expired`,
 - w pozostałych przypadkach → `verified`.
 
@@ -71,10 +73,6 @@ strumień (treść ‖ stopka, 77 B):
 Oczekiwany wynik dla klucza testowego na liście pod ID `0x0000`:
 - `now = 1796558400` → `verified`,
 - `now = 1796562301` (wydanie + 60 min + 301 s) → `expired`,
-- dowolny zmieniony bajt w `signed` albo w podpisie → `invalid`.
-
-## Otwarte pytania (decyzja zespołu w BHL-27)
-
-1. Czas wydania z przyszłości (> 5 min): proponuję `invalid`. Taki komunikat jest albo podrobiony, albo nadany ze złym zegarem, i w obu przypadkach nie może wywołać alarmu.
-2. Big-endian dla wszystkich pól: proponuję tak, bo to kolejność sieciowa i `DataView` w JS ma ją domyślnie.
-3. Kodowanie `nr | liczba ramek` (od 0 czy od 1, i jak zapisać 16 ramek w 4 bitach) rozstrzyga BHL-23.
+- `now = 1796558099` (wydanie − 301 s) → `invalid`,
+- dowolny zmieniony bajt w `signed` albo w podpisie → `invalid`,
+- ten sam podpis sprawdzany bez prefiksu `FALA1` → `invalid` (THREATS T10).
