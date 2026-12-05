@@ -130,7 +130,7 @@ Każdy PR sprawdza agent, który go NIE pisał (osobna sesja: `/review-pr <nr>`,
 
 - Dokumentacja w repo jest krótka: `README.md` (jak odpalić, max 15 linijek). Decyzje nie trafiają do gita.
 - **Decyzje:** dyskusja toczy się w tickecie z labelką `decision` w Linearze. Po rozstrzygnięciu dodajesz w tym tickecie komentarz zaczynający się od `Decyzja:` (max 5 linijek: co, dlaczego, odrzucone opcje). Nie tworzysz plików w `docs/decisions/` ani nie commitujesz decyzji. Żeby poznać wcześniejsze ustalenia, czytasz komentarze w ticketach z labelką `decision`.
-- Komentarze w kodzie tylko przy nieoczywistych rzeczach.
+- Komentarze w kodzie ograniczasz do minimum: tylko w kluczowych i naprawdę skomplikowanych miejscach (np. układ bajtów, kryptografia, obejście błędu biblioteki). Nie opisujesz w nich, co robi kod. Działanie systemu opisuje dokumentacja, nie komentarze.
 
 **Stack / komendy** (z roota repo, po `npm install`; lint = typecheck, ESLint dojdzie osobnym ticketem):
 ```
