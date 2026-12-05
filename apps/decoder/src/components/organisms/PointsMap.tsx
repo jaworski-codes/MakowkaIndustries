@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { Camera, Map, UserLocation, ViewAnnotation } from '@maplibre/maplibre-react-native';
+import { useMemo, useRef, useState } from 'react';
+import { Linking, StyleSheet, View } from 'react-native';
+import { Camera, GeoJSONSource, Layer, Map, UserLocation, ViewAnnotation } from '@maplibre/maplibre-react-native';
 import { MapPoint, mapCenter } from '../../data/points';
 import { useMapTilesUrl } from '../../hooks/useMapTilesUrl';
 import { useUserPosition } from '../../hooks/useUserPosition';
@@ -20,7 +20,27 @@ export function PointsMap({ points, onOpenSchedule }: Props) {
   const tiles = useMapTilesUrl();
   const position = useUserPosition();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selectedAt = useRef(0);
+  const select = (id: string) => {
+    selectedAt.current = Date.now();
+    setSelectedId(id);
+  };
+  const clearSelection = () => {
+    if (Date.now() - selectedAt.current > 300) setSelectedId(null);
+  };
   const mapStyle = useMemo(() => (tiles.status === 'ready' ? buildMapStyle(tiles.url) : null), [tiles]);
+
+  const hitAreas = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: points.map((point) => ({
+        type: 'Feature',
+        properties: { id: point.id },
+        geometry: { type: 'Point', coordinates: point.lngLat },
+      })),
+    }),
+    [points],
+  );
 
   const selected = points.find((point) => point.id === selectedId) ?? null;
   const distance =
@@ -48,21 +68,43 @@ export function PointsMap({ points, onOpenSchedule }: Props) {
         attribution
         attributionPosition={{ top: 8, right: 8 }}
         tintColor={colors.textSecondary}
-        onPress={() => setSelectedId(null)}
+        onPress={clearSelection}
       >
         <Camera initialViewState={{ center: mapCenter, zoom: 13.9 }} minZoom={10} maxZoom={17} />
         {points.map((point) => (
-          <ViewAnnotation key={point.id} id={point.id} lngLat={point.lngLat} anchor="bottom">
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${point.name}, ${point.address}`}
-              hitSlop={8}
-              onPress={() => setSelectedId(point.id)}
-            >
+          <ViewAnnotation
+            key={point.id}
+            id={point.id}
+            lngLat={point.lngLat}
+            anchor="bottom"
+            onPress={() => select(point.id)}
+          >
+            <View pointerEvents="none" accessibilityLabel={`${point.name}, ${point.address}`}>
               <PointPin color={pointColors[point.kind]} selected={point.id === selectedId} />
-            </Pressable>
+            </View>
           </ViewAnnotation>
         ))}
+        <GeoJSONSource
+          id="point-hit-areas"
+          data={hitAreas}
+          onPress={(event) => {
+            event.stopPropagation();
+            const id = event.nativeEvent.features[0]?.properties?.id;
+            if (typeof id === 'string') select(id);
+          }}
+        >
+          {/* Invisible circles over the pin heads: annotation views don't receive taps, map layers do. */}
+          <Layer
+            id="point-hit-circles"
+            type="circle"
+            paint={{
+              'circle-radius': 24,
+              'circle-opacity': 0.01,
+              'circle-color': colors.background,
+              'circle-translate': [0, -28],
+            }}
+          />
+        </GeoJSONSource>
         {position.granted && <UserLocation />}
       </Map>
       {selected && (
