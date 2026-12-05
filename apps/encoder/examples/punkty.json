@@ -1,0 +1,12 @@
+{
+  "region": "WAW-SROD",
+  "valid": "12h",
+  "points": [
+    { "type": "water", "at": [52.2351, 21.0229], "status": "active", "hours": ["08:00", "12:00"] },
+    { "type": "water", "at": [52.2332, 21.0312], "status": "limited", "hours": ["14:00", "18:00"] },
+    { "type": "power", "at": [52.2324, 21.0213], "status": "active" },
+    { "type": "pharmacy", "at": [52.2381, 21.0262], "status": "active", "hours": ["09:00", "21:00"] },
+    { "type": "shelter", "object": 1203, "status": "active" },
+    { "type": "fuel", "at": [52.2306, 21.0322], "status": "none" }
+  ]
+}
