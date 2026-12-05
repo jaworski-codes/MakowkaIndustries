@@ -12,7 +12,7 @@ export function App() {
       <div className="app">
         <AppHeader section={section} onSection={setSection} />
         <ScreenBoundary key={section}>
-          {section === 'points' ? <PointsScreen /> : <main className="console" />}
+          {section === 'points' ? <PointsScreen intent={null} onIntentHandled={() => {}} /> : <main className="console" />}
         </ScreenBoundary>
       </div>
     </ConsoleProvider>
