@@ -27,7 +27,7 @@ Jedna wiadomość niesie **cały aktualny stan rejonu**: aktywne alerty i punkty
 | Offset | Pole | B | Kodowanie |
 |---|---|---|---|
 | 0 | środek rejonu | 6 | szerokość i długość geograficzna, sekcja „Rejon” |
-| 6 | flagi | 1 | bit 7: **ĆWICZENIA**; bity 6–0 = `0` (odbiorca je ignoruje) |
+| 6 | flagi | 1 | bit 7: **ĆWICZENIA**; bity 6–0: **promień alertów** `R` (sekcja „Zasięg alertów”) |
 | 7 | liczba alertów `nA` | 1 | `0..255` |
 | 8 | alerty | 2 × `nA` | `u16` kod alertu (tabela niżej), bez powtórzeń; kolejność = kolejność wyświetlania (najważniejszy pierwszy) |
 | 8 + 2·`nA` | punkty | 6 × `nP` | do końca treści; `nP` = reszta / 6 |
@@ -56,7 +56,21 @@ lon = lon0 + dx / (111320 · cos(lat0))
 
 `lat0`, `lon0` to środek **po zdekodowaniu z 6 B** (nadawca też liczy od zaokrąglonego środka). Wzór jest umową, a nie dokładną geodezją: encoder liczy `dx`, `dy` odwrotnością tego samego wzoru, więc punkt wraca na swoje miejsce z dokładnością zaokrąglenia do 10 m.
 
-### Punkt: 6 B
+### Zasięg alertów
+
+Alerty mogą obejmować większy obszar niż punkty, np. alarm powietrzny dla całego kraju nadany jedną wiadomością zamiast osobno w ~200 rejonach.
+
+- `R = 0`: alerty dotyczą koła o promieniu **20 km** wokół środka rejonu.
+- `R = 1..127`: alerty dotyczą koła o promieniu **`R · 4` km** (do 508 km, cała Polska mieści się przy `R = 110` ze środkiem w okolicy 52°N 19,4°E).
+- Punkty zawsze leżą w ±20 km od środka, niezależnie od `R`.
+
+Odległość telefonu od środka: po kole wielkim (haversine, promień Ziemi 6371 km). Aplikacja:
+
+- **Alarm** (kolor, dźwięk, wibracja) tylko wtedy, gdy wiadomość ma `verified` **i** pozycja telefonu leży w promieniu.
+- Brak pozycji (GPS działa bez internetu, ale może nie mieć fixu): komunikat pokazany bez alarmu, z obszarem zaznaczonym na mapie.
+- Telefon poza promieniem: komunikat bez alarmu, jako informacja o innym obszarze.
+
+
 
 | Offset | Pole | B | Kodowanie |
 |---|---|---|---|
@@ -120,6 +134,7 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 - Wiadomość nadajemy **w pętli** (ramki `1..n`, potem od nowa) z identycznymi bajtami, dopóki stan się nie zmieni. Odbiorca składa ramki z różnych powtórzeń, więc przy ~6% strat na ramkę 2 pełne powtórzenia dają ≥ 99% odbioru.
 - **ID wiadomości z licznika** (`+1` przy każdej nowo podpisanej wiadomości, `u16` z zawinięciem), a nie losowe. Licznik przeżywa restart encodera.
 - Kilka rejonów: ich wiadomości nadajemy po kolei w jednej pętli (rejon A ramki `1..n`, rejon B ramki `1..m`, …).
+- Wiadomość z `R > 5` (zasięg ponad 20 km) wplatamy w pętlę **po każdej** wiadomości rejonowej, żeby słuchacz nie czekał na nią przez cały cykl. Przy wielu rejonach (radio ogólnopolskie) nadajemy tylko rejony objęte kryzysem: każdy to ≥ ~3 s cyklu.
 - Nowa wiadomość (nowe ID, nowy czas wydania, nowy podpis) powstaje, gdy zmienia się stan albo zostaje < 15 min ważności. Domyślna ważność: 60 min.
 
 ## Odbiór (decoder)
@@ -227,7 +242,7 @@ Oczekiwane wyniki, gdy lista zaufanych kluczy zawiera **tylko** klucz testowy po
 
 Ten sam klucz testowy pod ID `0x00`, czas wydania `0775b0` (`2026-12-06T12:00:00Z`), ważność `04` (60 min), `wersja|typ = 11`. Przy `now = 1796558400` oba dają `verified`.
 
-Środek rejonu w obu wektorach: `52.2297°N 21.0122°E` → `4a4841 0ef127`.
+Środek rejonu w obu wektorach: `52.2297°N 21.0122°E` → `4a4841 0ef127`. Flagi `00`: bez ćwiczeń, `R = 0` (20 km).
 
 **Wektor 2:** bez flag, alerty `0x0401`, `0x0402`, punkty:
 - woda, `dx = +350 m`, `dy = −1200 m` → położenie `023f88`, czynny 8:00–20:00 → `10a0`
