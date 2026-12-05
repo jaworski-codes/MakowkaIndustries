@@ -2,7 +2,6 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, Text, View } from 'react-native';
 import { toHex } from '@fala/protocol';
 
-// Placeholder until BHL-55: proves the app resolves @fala/protocol through the workspace.
 export default function App() {
   return (
     <View style={styles.container}>
