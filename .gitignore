@@ -1,3 +1,5 @@
 local/*
 !local/.gitkeep
 CLAUDE.local.md
+node_modules/
+.DS_Store

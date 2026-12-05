@@ -1,0 +1,12 @@
+{
+  "name": "fala",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "test": "npm run test --workspace=@fala/protocol",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}
