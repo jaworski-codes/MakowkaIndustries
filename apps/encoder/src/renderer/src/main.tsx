@@ -5,6 +5,7 @@ import './styles/base.css';
 import './styles/map.css';
 import './styles/points.css';
 import './styles/alerts.css';
+import './styles/broadcast.css';
 import { applyTokens } from './styles/applyTokens';
 import { App } from './App';
 

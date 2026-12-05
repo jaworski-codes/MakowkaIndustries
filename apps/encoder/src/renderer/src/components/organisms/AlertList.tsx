@@ -4,6 +4,7 @@ import { ALERTS, formatAlertCode } from '../../domain/spec';
 import { ExerciseToggle } from '../molecules/ExerciseToggle';
 import { Button, IconButton } from '../atoms/Button';
 import { AlertPicker } from './AlertPicker';
+import { BroadcastPanel } from './BroadcastPanel';
 
 const textOf = (code: number) => ALERTS.find((a) => a.code === code)?.text ?? formatAlertCode(code);
 
@@ -38,6 +39,7 @@ export function AlertList() {
           Dodaj komunikat
         </Button>
         <ExerciseToggle checked={draft.exercise} onChange={setExercise} />
+        <BroadcastPanel />
       </div>
       {picking && (
         <AlertPicker

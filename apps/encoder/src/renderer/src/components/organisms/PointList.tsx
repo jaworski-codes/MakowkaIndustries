@@ -2,6 +2,7 @@ import { useConsole } from '../../state/ConsoleState';
 import { diffState } from '../../domain/changes';
 import { PointRow } from '../molecules/PointRow';
 import { Badge } from '../atoms/Field';
+import { BroadcastPanel } from './BroadcastPanel';
 
 export function PointList({ onSelect }: { onSelect: (id: string) => void }) {
   const { draft, onAir } = useConsole();
@@ -30,6 +31,7 @@ export function PointList({ onSelect }: { onSelect: (id: string) => void }) {
             ))}
           </ul>
         )}
+        <BroadcastPanel />
       </div>
     </aside>
   );
