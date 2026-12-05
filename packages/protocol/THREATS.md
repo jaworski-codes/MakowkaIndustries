@@ -31,6 +31,6 @@ Aplikacja nie przyjmuje kluczy przez dźwięk. Nowy nadawca oznacza nowy build a
 
 ## Znane ograniczenia
 
-- **Powtórka w czasie ważności niesie prawdziwą treść.** Podpis nie odróżni jej od retransmisji nadawcy. `seen` chroni tylko przed podwójnym alarmem i znika po restarcie aplikacji.
+- **Powtórka w czasie ważności niesie prawdziwą treść.** Podpis nie odróżni jej od retransmisji nadawcy. `seen` chroni tylko przed podwójnym alarmem, a po restarcie aplikacji jest pusty, więc wtedy powtórka da jeszcze jeden alarm.
 - **Zegar telefonu.** Bez sieci telefon liczy czas z własnego zegara. Jeśli zegar uciekł o więcej niż ±5 min, prawdziwy komunikat dostanie `invalid` lub `expired`. To błąd bezpieczny, bo nie wywoła alarmu.
-- **Wydajność.** Weryfikacja BLS trwa ok. 50 ms w Node (JIT). W Hermesie na iPhonie może to być 0,5–1,5 s. Jeszcze niezmierzone.
+- **Wydajność.** Weryfikacja BLS trwa na laptopie ok. 35 ms w Node z JIT i ok. 51 ms bez JIT (`node --jitless`, najbliższy odpowiednik Hermesa). Na iPhonie szacunkowo 0,1–0,3 s. **Na urządzeniu jeszcze niezmierzone.**
