@@ -42,6 +42,7 @@ export function generateKeyPair(seed?: Uint8Array): { secretKey: Uint8Array; pub
 export function sign(header: Header, content: Uint8Array, input: SignInput, secretKey: Uint8Array): Uint8Array {
   const issuedMin = Math.floor((input.issuedAt - EPOCH) / 60);
   const validity = Math.ceil(input.validMinutes / VALIDITY_UNIT_MIN);
+  if (content.length === 0) throw new RangeError('content must not be empty');
   if (!isByte(input.keyId)) throw new RangeError(`keyId out of range: ${input.keyId}`);
   if (!Number.isInteger(issuedMin) || issuedMin < 0 || issuedMin > 0xffffff) {
     throw new RangeError(`issuedAt out of range: ${input.issuedAt}`);
@@ -65,17 +66,21 @@ export function sign(header: Header, content: Uint8Array, input: SignInput, secr
 }
 
 /**
- * Never throws on garbage input. `seen` remembers verified messages so a re-broadcast
- * or recorded replay within its validity window is reported as `replayed`, not alarmed twice.
+ * Never throws on garbage input. `seen` (key → validUntil) remembers verified messages so a
+ * re-broadcast or recorded replay within its validity window is reported as `replayed`, not
+ * alarmed twice. Entries that would already be `expired` are pruned on every call.
  */
 export function verify(
   header: Header,
   body: Uint8Array,
   trustedKeys: ReadonlyMap<number, Uint8Array>,
   now: number,
-  seen?: Set<string>,
+  seen?: Map<string, number>,
 ): VerifyResult {
-  if (body.length < FOOTER_LEN || header.versionType >> 4 !== VERSION) return { status: 'malformed' };
+  if (seen) {
+    for (const [k, until] of seen) if (now > until + CLOCK_TOLERANCE_S) seen.delete(k);
+  }
+  if (body.length <= FOOTER_LEN || header.versionType >> 4 !== VERSION) return { status: 'malformed' };
   const f = body.length - FOOTER_LEN;
   const keyId = body[f];
   const issuedAt = EPOCH + ((body[f + 1] << 16) | (body[f + 2] << 8) | body[f + 3]) * 60;
@@ -102,7 +107,7 @@ export function verify(
   const content = body.slice(0, f);
   const key = `${keyId}:${header.messageId}:${issuedAt}`;
   if (seen?.has(key)) return { status: 'replayed', ...meta, content };
-  seen?.add(key);
+  seen?.set(key, validUntil);
   return { status: 'verified', ...meta, content };
 }
 

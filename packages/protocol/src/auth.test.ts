@@ -20,7 +20,7 @@ const V = {
   issuedAt: 1796558400, // 2026-12-06T12:00:00Z
 };
 const trusted = new Map([[0, V.publicKey]]);
-const status = (body: Uint8Array = V.body, header = V.header, now = V.issuedAt, keys = trusted, seen?: Set<string>) =>
+const status = (body: Uint8Array = V.body, header = V.header, now = V.issuedAt, keys = trusted, seen?: Map<string, number>) =>
   verify(header, body, keys, now, seen).status;
 const flip = (bytes: Uint8Array, i: number) => {
   const c = bytes.slice();
@@ -76,9 +76,17 @@ describe('attacks (THREATS.md)', () => {
   });
 
   it('T4 replay within validity → replayed, never a second alarm', () => {
-    const seen = new Set<string>();
+    const seen = new Map<string, number>();
     expect(status(V.body, V.header, V.issuedAt, trusted, seen)).toBe('verified');
     expect(status(V.body, V.header, V.issuedAt + 60, trusted, seen)).toBe('replayed');
+  });
+
+  it('seen drops entries once they would be expired, so it does not grow forever', () => {
+    const seen = new Map<string, number>();
+    status(V.body, V.header, V.issuedAt, trusted, seen);
+    expect(seen.size).toBe(1);
+    verify(V.header, new Uint8Array(0), trusted, V.issuedAt + 3600 + 301, seen);
+    expect(seen.size).toBe(0);
   });
 
   it('T5 cross-protocol: the same key signing the same bytes without the Fala DST → invalid', async () => {
@@ -103,6 +111,7 @@ describe('attacks (THREATS.md)', () => {
   it('T8 garbage from the microphone never throws', () => {
     expect(status(new Uint8Array(0))).toBe('malformed');
     expect(status(new Uint8Array(52))).toBe('malformed');
+    expect(status(V.body.subarray(V.content.length))).toBe('malformed'); // footer only, no content
     expect(status(V.body, { ...V.header, versionType: 0x21 })).toBe('malformed');
     const zeroValidity = V.body.slice();
     zeroValidity[V.content.length + 4] = 0;
@@ -122,6 +131,7 @@ describe('attacks (THREATS.md)', () => {
 describe('sign() input validation', () => {
   const sk = V.secretKey;
   it('rejects out-of-range fields instead of silently truncating', () => {
+    expect(() => sign(V.header, new Uint8Array(0), { keyId: 0, issuedAt: V.issuedAt, validMinutes: 60 }, sk)).toThrow();
     expect(() => sign(V.header, V.content, { keyId: 256, issuedAt: V.issuedAt, validMinutes: 60 }, sk)).toThrow();
     expect(() => sign(V.header, V.content, { keyId: 0, issuedAt: 0, validMinutes: 60 }, sk)).toThrow();
     expect(() => sign(V.header, V.content, { keyId: 0, issuedAt: V.issuedAt, validMinutes: 0 }, sk)).toThrow();
