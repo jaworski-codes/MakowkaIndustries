@@ -37,9 +37,10 @@ DST    = "FALA1_BLS_SIG_BLS12381G1_XMD:SHA-256_SSWU_RO_NUL_"
 - Schemat: BLS w wariancie *minimal-signature-size* (draft-irtf-cfrg-bls-signature), implementacja `@noble/curves` (`bls12_381.shortSignatures`). Klucz prywatny ma 32 B, a klucz publiczny 96 B (G2). Klucz publiczny siedzi w aplikacji i nie leci w sygnale.
 - DST z `FALA1` oddziela domenę: podpis Fali nie przejdzie w innym protokole ani w innej wersji i odwrotnie (T5).
 - Podpis jest deterministyczny, więc każde powtórzenie nadania ma identyczne bajty.
+- **Wymóg dla nadawcy:** dwa różne komunikaty z tego samego klucza i z tej samej minuty muszą mieć różne ID wiadomości. Inaczej odbiorca uzna drugi za `replayed` (krok 6 weryfikacji). Losowe 16-bitowe ID daje kolizję z prawdopodobieństwem 1/65536 na parę komunikatów z jednej minuty.
 - **Numery ramek nie są podpisane.** Dzięki temu da się składać wiadomość z ramek z różnych powtórzeń nadania. Zmiana numeru daje najwyżej błąd składania, nigdy fałszywy komunikat.
 
-API: `sign(header, content, { keyId, issuedAt, validMinutes }, secretKey) → treść ‖ stopka`. `issuedAt` jest obcinane do pełnej minuty, `validMinutes` zaokrąglane w górę do 15 min. Dla pustej treści i pól spoza zakresu (`validMinutes` poza `1..3825`) rzuca `RangeError`, bo to błąd po stronie nadawcy, a nie bajty z mikrofonu.
+API: `sign(header, content, { keyId, issuedAt, validMinutes }, secretKey) → treść ‖ stopka`. `issuedAt` jest obcinane do pełnej minuty, `validMinutes` zaokrąglane w górę do 15 min. Dla pustej treści i pól spoza zakresu (`versionType` poza bajtem, `messageId` poza `0..65535`, `validMinutes` niecałkowite lub poza `1..3825`) rzuca `RangeError`, bo to błąd po stronie nadawcy, a nie bajty z mikrofonu.
 
 ## Jak odbiorca weryfikuje
 
@@ -80,4 +81,7 @@ Oczekiwane wyniki, gdy lista zaufanych kluczy zawiera **tylko** klucz testowy po
 - `now = 1796562301` (wydanie + 60 min + 301 s) → `expired`
 - `now = 1796558099` (wydanie − 301 s) → `invalid`
 - sama stopka bez treści (53 B) → `malformed`
-- dowolny zmieniony bit treści, stopki, wersji|typu albo ID wiadomości → `invalid` (bit w ID klucza → `unknown_sender`)
+- dowolny zmieniony bit treści, stopki, typu albo ID wiadomości → `invalid`, z wyjątkami:
+  - bit w ID klucza → `unknown_sender`,
+  - bit w ważności, który daje `00` (u nas `04` → `00`) → `malformed`,
+  - bit w wersji → `malformed` (nieznana wersja).
