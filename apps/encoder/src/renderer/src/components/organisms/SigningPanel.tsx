@@ -47,7 +47,7 @@ export function SigningPanel() {
           )}
         </>
       ) : (
-        <form className="stack" style={{ gap: 10 }} onSubmit={submit}>
+        <form className="signing-form" onSubmit={submit}>
           <p className="section-sub">Bez odblokowanego klucza konsola niczego nie podpisze ani nie nada.</p>
           <Field label="Hasło do klucza">
             <TextInput type="password" autoComplete="off" value={password} onChange={(e) => setPassword(e.target.value)} />

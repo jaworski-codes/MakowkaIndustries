@@ -1,7 +1,8 @@
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Receiver, encryptSecretKey, generateKeyPair, quantizeCenter, type RegionState } from '@fala/protocol';
+import { Receiver, encryptSecretKey, fromHex, generateKeyPair, quantizeCenter, type RegionState } from '@fala/protocol';
+import { TEST_KEY } from '@fala/protocol/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createSigner } from './signer';
 
@@ -71,11 +72,37 @@ describe('signer', () => {
   });
 
   it('refuses to sign when the clock went back more than 300 s', async () => {
-    const { signer, clock } = setup();
+    const { signer, clock, issueFile } = setup();
     await signer.unlock(PASSWORD);
     await signer.sign(STATE);
     clock.now = T - 400;
-    expect(await signer.sign(STATE)).toMatchObject({ ok: false, reason: expect.stringContaining('Zegar') });
+    const r = await signer.sign(STATE);
+    expect(r).toMatchObject({ ok: false, reason: expect.stringContaining('Zegar') });
+    expect(r.ok === false && r.reason).toContain(issueFile);
+  });
+
+  it('parallel signs get distinct message IDs', async () => {
+    const { signer, issueFile } = setup();
+    await signer.unlock(PASSWORD);
+    const [a, b] = await Promise.all([signer.sign(STATE), signer.sign({ ...STATE, alerts: [3] })]);
+    expect([a, b].map((r) => r.ok && r.messageId)).toEqual([0, 1]);
+    expect(JSON.parse(readFileSync(issueFile, 'utf8'))).toMatchObject({ messageId: 1 });
+  });
+
+  it('a failed unlock locks a key that was unlocked before', async () => {
+    const { signer } = setup();
+    await signer.unlock(PASSWORD);
+    expect(await signer.unlock('wrong password!!')).toMatchObject({ ok: false });
+    expect(signer.isUnlocked()).toBe(false);
+    expect(await signer.sign(STATE)).toMatchObject({ ok: false });
+  });
+
+  it('refuses the public SPEC test key', async () => {
+    const testKeyFile = join(mkdtempSync(join(tmpdir(), 'fala-key-')), 'test.key.enc');
+    writeFileSync(testKeyFile, await encryptSecretKey(fromHex(TEST_KEY.secretKeyHex), PASSWORD));
+    const signer = createSigner({ keyFile: testKeyFile, issueFile: join(tmpdir(), 'unused.json') });
+    expect(await signer.unlock(PASSWORD)).toMatchObject({ ok: false, reason: expect.stringContaining('testowy') });
+    expect(signer.isUnlocked()).toBe(false);
   });
 
   it('refuses to sign over a corrupted counter file', async () => {
@@ -94,7 +121,7 @@ describe('signer', () => {
   it('lock forgets the key', async () => {
     const { signer } = setup();
     await signer.unlock(PASSWORD);
-    signer.lock();
+    await signer.lock();
     expect(await signer.sign(STATE)).toMatchObject({ ok: false, reason: expect.stringContaining('zablokowany') });
   });
 });

@@ -4,18 +4,14 @@ export type IssueRecord = { messageId: number; issuedAt: number };
 
 export type IssueResult =
   | { ok: true; messageId: number; issuedAt: number; clockBehind: boolean }
-  | { ok: false; reason: string };
+  | { ok: false; behindMinutes: number };
 
 // SPEC "Nadawanie": one u16 counter per key, issue time = max(now, last), refuse beyond the clock tolerance.
 export function nextIssue(last: IssueRecord | undefined, now: number): IssueResult {
   const nowMinute = Math.floor(now / 60) * 60;
   if (!last) return { ok: true, messageId: 0, issuedAt: nowMinute, clockBehind: false };
   if (last.issuedAt - now > CLOCK_TOLERANCE_S) {
-    const minutes = Math.ceil((last.issuedAt - now) / 60);
-    return {
-      ok: false,
-      reason: `Zegar komputera jest ${minutes} min za ostatnią podpisaną wiadomością. Popraw zegar albo świadomie skasuj zapisany czas wydania.`,
-    };
+    return { ok: false, behindMinutes: Math.ceil((last.issuedAt - now) / 60) };
   }
   return {
     ok: true,

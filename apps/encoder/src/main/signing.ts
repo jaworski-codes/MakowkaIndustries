@@ -18,8 +18,8 @@ export function registerSigning(): void {
   ipcMain.handle('key:unlock', (e, password: unknown) =>
     fromOurWindow(e) ? signer.unlock(password) : { ok: false, reason: 'forbidden' },
   );
-  ipcMain.handle('key:lock', (e) => {
-    if (fromOurWindow(e)) signer.lock();
+  ipcMain.handle('key:lock', async (e) => {
+    if (fromOurWindow(e)) await signer.lock();
   });
   // The renderer gets a summary only; signed frames never leave the main process.
   ipcMain.handle('broadcast:sign', async (e, state: RegionState) => {

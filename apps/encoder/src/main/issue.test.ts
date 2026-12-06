@@ -21,8 +21,7 @@ describe('nextIssue', () => {
   });
 
   it('refuses to sign when the clock is more than 300 s behind', () => {
-    const r = nextIssue({ messageId: 3, issuedAt: T }, T - 301);
-    expect(r.ok).toBe(false);
+    expect(nextIssue({ messageId: 3, issuedAt: T }, T - 301)).toEqual({ ok: false, behindMinutes: 6 });
   });
 
   it('accepts exactly 300 s behind', () => {

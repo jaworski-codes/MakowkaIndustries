@@ -1,5 +1,6 @@
 import { readFile, rename, writeFile } from 'node:fs/promises';
-import { buildBroadcast, decryptSecretKey, type RegionState } from '@fala/protocol';
+import { buildBroadcast, decryptSecretKey, toHex, type RegionState } from '@fala/protocol';
+import { TEST_KEY } from '@fala/protocol/testing';
 import { nextIssue, parseIssueRecord, type IssueRecord } from './issue';
 
 export const DEMO_KEY_ID = 0;
@@ -17,7 +18,23 @@ type Options = { keyFile: string; issueFile: string; now?: () => number };
 export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000 }: Options) {
   let secretKey: Uint8Array | null = null;
 
+  // One operation at a time: two signs in flight would read the same counter and issue the same message ID.
+  let queue: Promise<unknown> = Promise.resolve();
+  function serial<A extends unknown[], R>(fn: (...args: A) => Promise<R>): (...args: A) => Promise<R> {
+    return (...args) => {
+      const run = queue.then(() => fn(...args));
+      queue = run.catch(() => {});
+      return run;
+    };
+  }
+
+  function forget(): void {
+    secretKey?.fill(0);
+    secretKey = null;
+  }
+
   async function unlock(password: unknown): Promise<UnlockResult> {
+    forget();
     if (typeof password !== 'string' || password.length === 0) return { ok: false, reason: 'Wpisz hasło do klucza.' };
     let file: Uint8Array;
     try {
@@ -25,13 +42,18 @@ export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000
     } catch {
       return { ok: false, reason: `Brak pliku klucza: ${keyFile}` };
     }
+    let sk: Uint8Array;
     try {
-      secretKey = await decryptSecretKey(file, password);
-      return { ok: true };
+      sk = await decryptSecretKey(file, password);
     } catch {
-      secretKey = null;
       return { ok: false, reason: 'Złe hasło albo uszkodzony plik klucza. Nic nie zostanie nadane.' };
     }
+    if (toHex(sk) === TEST_KEY.secretKeyHex) {
+      sk.fill(0);
+      return { ok: false, reason: 'To publiczny klucz testowy ze SPEC. Na demo podpisuje tylko klucz z tools/keys/keygen.mts.' };
+    }
+    secretKey = sk;
+    return { ok: true };
   }
 
   async function readIssue(): Promise<IssueRecord | undefined | null> {
@@ -55,7 +77,12 @@ export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000
       return { ok: false, reason: `Zapisany licznik wiadomości jest uszkodzony (${issueFile}). Nie podpisuję, żeby nie powtórzyć ID.` };
     }
     const issue = nextIssue(last, now());
-    if (!issue.ok) return issue;
+    if (!issue.ok) {
+      return {
+        ok: false,
+        reason: `Zegar komputera jest ${issue.behindMinutes} min za ostatnią podpisaną wiadomością. Popraw zegar albo świadomie usuń plik z zapisanym czasem wydania: ${issueFile}`,
+      };
+    }
 
     let frames: Uint8Array[];
     try {
@@ -89,12 +116,9 @@ export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000
   }
 
   return {
-    unlock,
-    sign,
-    lock: () => {
-      secretKey?.fill(0);
-      secretKey = null;
-    },
+    unlock: serial(unlock),
+    sign: serial(sign),
+    lock: serial(async () => forget()),
     isUnlocked: () => secretKey !== null,
   };
 }
