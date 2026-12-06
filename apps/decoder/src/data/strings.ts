@@ -8,6 +8,8 @@ export type Strings = {
   received: string;
   languageSwitch: string;
   tabs: { map: string; messages: string; history: string };
+  tabUnreadA11y: string;
+  tabActiveA11y: (count: number) => string;
   verified: string;
   verifiedA11y: string;
   drill: string;
@@ -57,6 +59,8 @@ export const strings: Record<Language, Strings> = {
     received: 'Odebrano',
     languageSwitch: 'Język',
     tabs: { map: 'Mapa', messages: 'Komunikaty', history: 'Historia' },
+    tabUnreadA11y: 'nowe',
+    tabActiveA11y: (count) => `aktywne: ${count}`,
     verified: '✓ Zweryfikowano',
     verifiedA11y: 'Podpis nadawcy zweryfikowany',
     drill: 'ĆWICZENIA',
@@ -118,6 +122,8 @@ export const strings: Record<Language, Strings> = {
     received: 'Отримано',
     languageSwitch: 'Мова',
     tabs: { map: 'Мапа', messages: 'Повідомлення', history: 'Історія' },
+    tabUnreadA11y: 'нові',
+    tabActiveA11y: (count) => `активні: ${count}`,
     verified: '✓ Перевірено',
     verifiedA11y: 'Підпис відправника перевірено',
     drill: 'НАВЧАННЯ',
@@ -179,6 +185,8 @@ export const strings: Record<Language, Strings> = {
     received: 'Received',
     languageSwitch: 'Language',
     tabs: { map: 'Map', messages: 'Messages', history: 'History' },
+    tabUnreadA11y: 'new',
+    tabActiveA11y: (count) => `active: ${count}`,
     verified: '✓ Verified',
     verifiedA11y: 'Sender’s signature verified',
     drill: 'DRILL',
