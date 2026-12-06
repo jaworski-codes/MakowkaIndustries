@@ -200,6 +200,5 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 - **Zagłuszanie:** fizyki nie obejdziemy. Komunikat po prostu nie dotrze, ale też nie da fałszywego komunikatu. Ten sam skutek ma wstrzykiwanie śmieciowych ramek do składania (T14).
 - **Zdjęcie alertu starszym stanem (T13):** to jedyny atak bez wycieku klucza i bez błędu nadawcy, który daje więcej niż brak odbioru, czyli zweryfikowany, ale nieaktualny stan. Ograniczamy go do telefonów, które nie słyszały nowszej wiadomości, i do czasu ważności (rozdział 8).
 - **Zalewanie (T15):** dużo fałszywych ramek albo podróbek. Ogranicza je przepustowość modemu (mniej niż 1 weryfikacja BLS na sekundę) i limit 64 buforów składania, więc zalew najwyżej opóźnia odbiór do kolejnego powtórzenia.
-- **Fałszywa aplikacja z podmienioną listą kluczy:** to poza protokołem, chroni przed tym dystrybucja aplikacji.
 - **Poufność:** komunikaty są publiczne z natury, więc nic nie szyfrujemy. Gwarantujemy autentyczność, nie tajność.
 - **Zły zegar telefonu (ponad ±5 min):** prawdziwy komunikat dostanie `invalid` albo `expired`. To błąd w bezpieczną stronę, bo nie pokaże podróbki, ale też nie pokaże treści, najwyżej informację „odebrano niezweryfikowany komunikat”.
