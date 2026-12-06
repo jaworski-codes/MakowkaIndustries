@@ -68,8 +68,8 @@ export function AlertList() {
               onChange={(v) => setValidMinutes(Number(v) as ValidMinutes)}
             />
             <span className="field-hint">
-              Liczona od nadania. Po tym czasie telefon przenosi komunikaty do historii, chyba że konsola nada je ponownie. Im dłuższa
-              ważność, tym dłużej stare nagranie może udawać aktualne komunikaty.
+              Liczona od nadania. Po tym czasie telefon przenosi komunikaty do historii, chyba że konsola nada je ponownie. Zmiana działa
+              od następnej podpisanej wiadomości: po zmianie komunikatów albo 15 min przed końcem ważności.
             </span>
           </div>
           <ExerciseToggle checked={draft.drill} onChange={setDrill} />

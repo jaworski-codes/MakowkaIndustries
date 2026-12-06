@@ -121,7 +121,7 @@ export function useBroadcast(state: RegionState, unlocked: boolean, validMinutes
     if (!looping) return;
     const t = setTimeout(() => void refresh(), EDIT_SETTLE_MS);
     return () => clearTimeout(t);
-  }, [looping, stateKey, validMinutes, refresh]);
+  }, [looping, stateKey, refresh]);
 
   useEffect(() => {
     if (!looping) return;

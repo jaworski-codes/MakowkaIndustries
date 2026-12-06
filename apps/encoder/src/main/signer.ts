@@ -4,8 +4,8 @@ import { TEST_KEY } from '@fala/protocol/testing';
 import { nextIssue, parseIssueRecord, type IssueRecord } from './issue';
 
 export const DEMO_KEY_ID = 0;
-/** BHL-107: the validity the operator may choose. Longer means a longer window for replaying an old recording (THREATS T13). */
-export const VALIDITY_MINUTES = [15, 60, 360] as const;
+/** BHL-107: the validity the operator may choose. Above 30 min because SPEC re-signs at < 15 min left; at most 1 h (THREATS T13). */
+export const VALIDITY_MINUTES = [30, 60] as const;
 export type ValidMinutes = (typeof VALIDITY_MINUTES)[number];
 export const DEFAULT_VALID_MINUTES: ValidMinutes = 60;
 
