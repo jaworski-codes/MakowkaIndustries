@@ -127,7 +127,7 @@ Kod: `src/main/signer.ts`, `src/main/issue.ts`, `src/main/signing.ts`.
 
 **Czas wydania** jest zaokrąglany w dół do pełnej minuty i nigdy się nie cofa. Jeśli zegar komputera jest więcej niż 300 s za ostatnią podpisaną wiadomością, konsola odmawia podpisu, bo telefony i tak odrzuciłyby taki komunikat. Przy mniejszym cofnięciu podpisuje i ostrzega operatora.
 
-**Parametry podpisu:** `keyId = 0`, ważność do wyboru tylko w zakładce „Komunikaty”, pod listą komunikatów: 15 min, 1 h (domyślnie) albo 6 h (BHL-107). Proces główny przyjmuje tylko te trzy wartości i odrzuca każdą inną, która przyjdzie z okna. Dłuższa ważność oznacza mniej nadań, ale dłuższe okno, w którym stare, wciąż ważne nagranie może oszukać telefon, który nie słyszał nowszego stanu (THREATS T13). Dlatego limit to 6 h, choć `SPEC.md` pozwala na ok. 64 h.
+**Parametry podpisu:** `keyId = 0`, ważność do wyboru tylko w zakładce „Komunikaty”, pod listą komunikatów: 30 min albo 1 h (domyślnie) (BHL-107). Proces główny przyjmuje tylko te dwie wartości i odrzuca każdą inną, która przyjdzie z okna. Krócej niż 30 min się nie da, bo SPEC każe podpisać nową wiadomość, gdy zostaje < 15 min ważności. Dłużej niż 1 h nie dajemy, bo dłuższa ważność to dłuższe okno, w którym stare, wciąż ważne nagranie może oszukać telefon, który nie słyszał nowszego stanu (THREATS T13). Zmiana ważności działa od następnej podpisanej wiadomości.
 
 ## 6. Nadawanie
 
@@ -144,7 +144,7 @@ Kod: `src/main/broadcast.ts`, `src/renderer/src/hooks/useBroadcast.ts`, `src/ren
 
 ### Ponowne użycie podpisu
 
-Proces główny pamięta ostatnio podpisaną wiadomość. Jeśli stan i ważność się nie zmieniły, a do końca ważności zostało co najmniej 15 minut (przy ważności 15 min: ćwierć tego czasu, czyli 3 min 45 s), oddaje ten sam dźwięk bez ponownego podpisu. Powtórki mają więc identyczne bajty, a nowy numer wiadomości powstaje tylko wtedy, gdy jest naprawdę potrzebny. W trybie pętli okno co 60 s pyta, czy wiadomość wymaga odświeżenia. Gdy ważność się kończy, proces główny podpisuje ją od nowa.
+Proces główny pamięta ostatnio podpisaną wiadomość. Jeśli stan się nie zmienił, a do końca ważności zostało co najmniej 15 minut, oddaje ten sam dźwięk bez ponownego podpisu. Powtórki mają więc identyczne bajty, a nowy numer wiadomości powstaje tylko wtedy, gdy jest naprawdę potrzebny. W trybie pętli okno co 60 s pyta, czy wiadomość wymaga odświeżenia. Gdy ważność się kończy, proces główny podpisuje ją od nowa.
 
 ### Czas nadania
 
@@ -207,7 +207,7 @@ npm run typecheck           # sprawdzenie typów wszystkich paczek
 |---|---|
 | `main/signer.test.ts` | podpis zgodny z kluczem demo, każda dozwolona ważność i odrzucenie innej, złe hasło, brak pliku, licznik po restarcie, cofnięty zegar, równoległe podpisy, uszkodzony licznik, odrzucenie klucza testowego, blokada |
 | `main/issue.test.ts` | numeracja od 0, przejście licznika przez 65 535, czas wydania bez cofania, granica 300 s |
-| `main/broadcast.test.ts` | dźwięk dekoduje się do poprawnie podpisanych ramek, brak ponownego podpisu tego samego stanu, ponowny podpis przed końcem ważności (także dla 15 min i 6 h), nowy podpis po zmianie ważności, równoległe żądania |
+| `main/broadcast.test.ts` | dźwięk dekoduje się do poprawnie podpisanych ramek, brak ponownego podpisu tego samego stanu, ponowny podpis przed końcem ważności (także dla 30 min), nowa ważność dopiero od następnego podpisu, równoległe żądania |
 | `audio/audio.test.ts` | ramki → WAV → ramki bez zmian bitu, pętla słyszalna w każdym przebiegu, czas zgodny ze wzorem, odrzucenie ramek ponad 140 B |
 | `domain/airtime.test.ts` | szacunek zgodny z tabelą czasów w `SPEC.md`, 12 punktów w 1 ramce, 13 w 2 |
 | `domain/draft.test.ts` | kontrola zapisanego szkicu |
@@ -268,6 +268,6 @@ W przyszłości planujemy dodać:
 | Stan rejonu | komplet tego, co obowiązuje w rejonie: komunikaty, zasięg, tryb ćwiczeń, punkty |
 | Stopka | 53 bajty na końcu wiadomości: ID klucza, czas wydania, ważność, podpis BLS12-381 |
 | Numer wiadomości | kolejny 16-bitowy numer, po którym telefon rozpoznaje powtórki |
-| Ważność | czas, przez jaki telefon uznaje wiadomość za aktualną (w konsoli 15 min, 1 h albo 6 h) |
+| Ważność | czas, przez jaki telefon uznaje wiadomość za aktualną (w konsoli 30 min albo 1 h) |
 | PMTiles | format mapy offline zapisanej w jednym pliku |
 | WebAudio | interfejs przeglądarki do odtwarzania dźwięku |
