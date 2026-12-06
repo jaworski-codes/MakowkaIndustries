@@ -20,7 +20,7 @@ const tabs: { value: Tab; label: string }[] = [
 export function RootScreen() {
   const [tab, setTab] = useState<Tab>('map');
   const [language, setLanguage] = useState<Language>('pl');
-  const { regions, history, receivedAt, onFrame } = useRegionStates();
+  const { regions, history, receivedAt, unverifiedAt, dismissUnverified, onFrame } = useRegionStates();
 
   return (
     <ScreenLayout
@@ -33,7 +33,15 @@ export function RootScreen() {
       }
       tabs={<TabBar tabs={tabs} value={tab} onChange={setTab} />}
     >
-      {tab === 'map' && <MapScreen regions={regions} onFrame={onFrame} onOpenSchedule={() => setTab('schedule')} />}
+      {tab === 'map' && (
+        <MapScreen
+          regions={regions}
+          unverifiedAt={unverifiedAt === null ? null : formatTime(unverifiedAt)}
+          onDismissUnverified={dismissUnverified}
+          onFrame={onFrame}
+          onOpenSchedule={() => setTab('schedule')}
+        />
+      )}
       {tab === 'schedule' && <ScheduleScreen />}
       {tab === 'history' && <HistoryScreen history={history} />}
     </ScreenLayout>

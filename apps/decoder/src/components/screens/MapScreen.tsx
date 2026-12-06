@@ -5,16 +5,19 @@ import type { FrameListener } from '../../audio/listen';
 import { toMapPoints } from '../../data/points';
 import { spacing } from '../../theme/tokens';
 import { RegionAlerts } from '../molecules/RegionAlerts';
+import { UnverifiedNotice } from '../molecules/UnverifiedNotice';
 import { ListenPanel } from '../organisms/ListenPanel';
 import { PointsMap } from '../organisms/PointsMap';
 
 type Props = {
   regions: ReceivedState[];
+  unverifiedAt: string | null;
+  onDismissUnverified: () => void;
   onFrame: FrameListener;
   onOpenSchedule: () => void;
 };
 
-export function MapScreen({ regions, onFrame, onOpenSchedule }: Props) {
+export function MapScreen({ regions, unverifiedAt, onDismissUnverified, onFrame, onOpenSchedule }: Props) {
   const points = useMemo(() => regions.flatMap(toMapPoints), [regions]);
 
   return (
@@ -27,6 +30,7 @@ export function MapScreen({ regions, onFrame, onOpenSchedule }: Props) {
             {regions.map((received) => (
               <RegionAlerts key={received.regionKey} received={received} />
             ))}
+            {unverifiedAt !== null && <UnverifiedNotice receivedAt={unverifiedAt} onDismiss={onDismissUnverified} />}
           </View>
           <ListenPanel onFrame={onFrame} />
         </>

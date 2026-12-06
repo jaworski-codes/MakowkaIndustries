@@ -16,17 +16,29 @@ export type RegionStates = {
   regions: ReceivedState[];
   history: HistoryEntry[];
   receivedAt: number | null;
+  unverifiedAt: number | null;
+  dismissUnverified: () => void;
   onFrame: FrameListener;
 };
 
-type State = { regions: ReceivedState[]; history: HistoryEntry[]; receivedAt: number | null };
-type Action = { type: 'received'; received: ReceivedState; now: number } | { type: 'tick'; now: number };
+type State = {
+  regions: ReceivedState[];
+  history: HistoryEntry[];
+  receivedAt: number | null;
+  unverifiedAt: number | null;
+};
+type Action =
+  | { type: 'received'; received: ReceivedState; now: number }
+  | { type: 'unverified'; now: number }
+  | { type: 'dismissUnverified'; now: number }
+  | { type: 'tick'; now: number };
 
 const expiryCheckMs = 15_000;
+const unverifiedNoticeS = 300;
 
 export function useRegionStates(): RegionStates {
   const receiver = useRef<Receiver | null>(null);
-  const [state, dispatch] = useReducer(reduce, { regions: [], history: [], receivedAt: null });
+  const [state, dispatch] = useReducer(reduce, { regions: [], history: [], receivedAt: null, unverifiedAt: null });
 
   useEffect(() => {
     const id = setInterval(() => dispatch({ type: 'tick', now: nowSeconds() }), expiryCheckMs);
@@ -39,14 +51,22 @@ export function useRegionStates(): RegionStates {
     const now = nowSeconds();
     const result = receiver.current.push(frame, now);
     if (result.kind === 'state') dispatch({ type: 'received', received: result.received, now });
+    // Only a failed signature check is surfaced; repeats, expiry and garbage stay silent (BHL-84 comments).
+    if (result.kind === 'rejected' && (result.status === 'invalid' || result.status === 'unknown_sender')) {
+      dispatch({ type: 'unverified', now });
+    }
   }, []);
 
-  return { ...state, onFrame };
+  const dismissUnverified = useCallback(() => dispatch({ type: 'dismissUnverified', now: nowSeconds() }), []);
+
+  return { ...state, dismissUnverified, onFrame };
 }
 
 function reduce(state: State, action: Action): State {
   const next = expire(state, action.now);
   if (action.type === 'tick') return next;
+  if (action.type === 'unverified') return { ...next, unverifiedAt: action.now };
+  if (action.type === 'dismissUnverified') return { ...next, unverifiedAt: null };
 
   const { received } = action;
   const previous = next.regions.find((region) => region.regionKey === received.regionKey);
@@ -55,6 +75,7 @@ function reduce(state: State, action: Action): State {
 
   const endedAlerts = previous.state.alerts.filter((code) => !received.state.alerts.includes(code));
   return {
+    ...next,
     regions,
     history: [toHistory(previous, received.issuedAt, 'replaced', endedAlerts), ...next.history],
     receivedAt: action.now,
@@ -62,6 +83,9 @@ function reduce(state: State, action: Action): State {
 }
 
 function expire(state: State, now: number): State {
+  if (state.unverifiedAt !== null && now - state.unverifiedAt >= unverifiedNoticeS) {
+    state = { ...state, unverifiedAt: null };
+  }
   const expired = state.regions.filter((region) => region.validUntil <= now);
   if (expired.length === 0) return state;
   return {
