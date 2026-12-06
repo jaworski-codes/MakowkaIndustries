@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { ReactNode, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Camera, GeoJSONSource, Layer, Map, UserLocation, ViewAnnotation } from '@maplibre/maplibre-react-native';
 import { MapPoint, mapCenter } from '../../data/points';
@@ -14,9 +14,10 @@ import { PointCard } from '../molecules/PointCard';
 type Props = {
   points: MapPoint[];
   onOpenSchedule: () => void;
+  overlay?: ReactNode;
 };
 
-export function PointsMap({ points, onOpenSchedule }: Props) {
+export function PointsMap({ points, onOpenSchedule, overlay }: Props) {
   const tiles = useMapTilesUrl();
   const position = useUserPosition();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -110,6 +111,7 @@ export function PointsMap({ points, onOpenSchedule }: Props) {
         </GeoJSONSource>
         {position.granted && <UserLocation />}
       </Map>
+      {overlay}
       {selected && (
         <View style={styles.sheet}>
           <PointCard

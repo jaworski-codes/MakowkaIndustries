@@ -8,7 +8,10 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "pl.bhl.fala.decoder"
+      "bundleIdentifier": "pl.bhl.fala.decoder",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Fala słucha przez mikrofon komunikatów nadawanych dźwiękiem, także bez internetu."
+      }
     },
     "android": {
       "adaptiveIcon": {
