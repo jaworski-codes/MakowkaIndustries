@@ -137,8 +137,9 @@ Każdy PR sprawdza agent, który go NIE pisał (osobna sesja: `/review-pr <nr>`,
 **Stack / komendy** (z roota repo, po `npm install`; lint = typecheck, ESLint dojdzie osobnym ticketem):
 ```
 PROTO: TypeScript, @noble/curves (BLS12-381), vitest        test: npm test                lint: npm run typecheck
-ENC:   Node.js + TypeScript, ggwave (npm)                    run: <po BHL-16>   test: <...>   lint: npm run typecheck
-DEC:   Expo / React Native (iOS, dev build), moduł ggwave w Swifcie (C API)
+ENC:   Electron + React + TypeScript, ggwave (npm), vitest
+       run: npm run dev -w @fala/encoder   test: npm test -w @fala/encoder   lint: npm run typecheck
+DEC:   Expo / React Native (iOS, dev build), moduł mic: Swift + ggwave (C++ w module)
        run: npm run ios:device -w @fala/decoder   test: <po BHL-55>   lint: npm run typecheck
 INFRA: brak serwera; build iOS z Xcode (darmowe Apple ID: instalacja ważna 7 dni)
 ```
