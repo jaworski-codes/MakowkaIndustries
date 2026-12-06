@@ -34,6 +34,7 @@ type Action =
   | { type: 'tick'; now: number };
 
 const expiryCheckMs = 15_000;
+const unverifiedNoticeS = 300;
 
 export function useRegionStates(): RegionStates {
   const receiver = useRef<Receiver | null>(null);
@@ -82,6 +83,9 @@ function reduce(state: State, action: Action): State {
 }
 
 function expire(state: State, now: number): State {
+  if (state.unverifiedAt !== null && now - state.unverifiedAt >= unverifiedNoticeS) {
+    state = { ...state, unverifiedAt: null };
+  }
   const expired = state.regions.filter((region) => region.validUntil <= now);
   if (expired.length === 0) return state;
   return {
