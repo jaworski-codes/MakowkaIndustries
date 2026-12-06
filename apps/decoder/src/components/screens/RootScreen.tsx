@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useRegionStates } from '../../hooks/useRegionStates';
+import { formatTime } from '../../utils/time';
 import { AppHeader } from '../molecules/AppHeader';
 import { Language } from '../molecules/LanguageSwitch';
 import { TabBar } from '../molecules/TabBar';
@@ -18,15 +20,22 @@ const tabs: { value: Tab; label: string }[] = [
 export function RootScreen() {
   const [tab, setTab] = useState<Tab>('map');
   const [language, setLanguage] = useState<Language>('pl');
+  const { regions, history, receivedAt, onFrame } = useRegionStates();
 
   return (
     <ScreenLayout
-      header={<AppHeader receivedAt={null} language={language} onLanguageChange={setLanguage} />}
+      header={
+        <AppHeader
+          receivedAt={receivedAt === null ? null : formatTime(receivedAt)}
+          language={language}
+          onLanguageChange={setLanguage}
+        />
+      }
       tabs={<TabBar tabs={tabs} value={tab} onChange={setTab} />}
     >
-      {tab === 'map' && <MapScreen onOpenSchedule={() => setTab('schedule')} />}
+      {tab === 'map' && <MapScreen regions={regions} onFrame={onFrame} onOpenSchedule={() => setTab('schedule')} />}
       {tab === 'schedule' && <ScheduleScreen />}
-      {tab === 'history' && <HistoryScreen />}
+      {tab === 'history' && <HistoryScreen history={history} />}
     </ScreenLayout>
   );
 }
