@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ALERTS, type Alert } from '../../domain/alerts';
 import { Icon } from '../atoms/Icon';
 import { IconButton } from '../atoms/Button';
-import { useEscape } from '../screens/useEscape';
+import { useEscape } from '../../hooks/useEscape';
 
 // UI-only topic names: SPEC says the high byte of a code means nothing to the protocol.
 const TOPICS: Record<number, string> = {

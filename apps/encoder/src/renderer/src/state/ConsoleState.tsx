@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { RegionState } from '@fala/protocol';
 import { EMPTY_STATE } from '../domain/region';
+import { parseDraft } from '../domain/draft';
 
 type ConsoleState = {
   draft: RegionState;
@@ -13,14 +14,7 @@ const DRAFT_KEY = 'fala.v3.draft';
 
 function loadDraft(): RegionState {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    if (!raw) return EMPTY_STATE;
-    const { alerts, drill } = JSON.parse(raw) as Partial<RegionState>;
-    return {
-      ...EMPTY_STATE,
-      alerts: Array.isArray(alerts) ? alerts.filter(Number.isInteger) : [],
-      drill: drill === true,
-    };
+    return parseDraft(localStorage.getItem(DRAFT_KEY));
   } catch {
     return EMPTY_STATE;
   }
