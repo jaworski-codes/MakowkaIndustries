@@ -1,12 +1,13 @@
 import { StyleSheet, Text, View } from 'react-native';
 import type { ReceivedState } from '@fala/protocol';
-import { alertText } from '../../data/alerts';
+import { alertText, alertTopic } from '../../data/alerts';
 import { senderName } from '../../data/trustedKeys';
 import { useLanguage } from '../../hooks/useLanguage';
 import { colors, fontSizes, radii, spacing } from '../../theme/tokens';
 import { formatTime } from '../../utils/time';
 import { DrillTag } from '../atoms/DrillTag';
 import { VerificationBadge } from '../atoms/VerificationBadge';
+import { AlertRow } from './AlertRow';
 
 type Props = {
   received: ReceivedState;
@@ -27,11 +28,19 @@ export function RegionAlerts({ received }: Props) {
       {state.alerts.length === 0 ? (
         <Text style={styles.empty}>{t.noActiveAlerts}</Text>
       ) : (
-        state.alerts.map((code, index) => (
-          <Text key={code} style={[styles.alert, index === 0 && styles.alertFirst]}>
-            {alertText(code, language)}
-          </Text>
-        ))
+        <View style={styles.alerts}>
+          {state.alerts.map((code) => {
+            const topic = alertTopic(code);
+            return (
+              <AlertRow
+                key={code}
+                text={alertText(code, language)}
+                topic={topic?.name[language]}
+                tone={topic?.tone}
+              />
+            );
+          })}
+        </View>
       )}
       <Text style={styles.sender}>{senderName(received.keyId)}</Text>
     </View>
@@ -56,14 +65,8 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.caption,
     color: colors.textSecondary,
   },
-  alert: {
-    fontSize: fontSizes.body,
-    lineHeight: 19,
-    color: colors.text,
-  },
-  alertFirst: {
-    fontSize: fontSizes.bodyLarge,
-    fontWeight: '600',
+  alerts: {
+    gap: spacing.s,
   },
   empty: {
     fontSize: fontSizes.body,
