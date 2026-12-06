@@ -87,9 +87,9 @@ packages/protocol/   # ramki, podpis i weryfikacja, słownik, kodek punktów; ze
   SPEC.md            # kontrakt: format ramki + wektory testowe
   THREATS.md         # model zagrożeń
 packages/tokens/     # design tokeny (kolory, typografia, ikony) dla encodera i decodera; bez logiki protokołu
-apps/encoder/        # Node + TS, CLI (później GUI w React): komunikat → ramka → ggwave → głośnik albo WAV
-apps/decoder/        # Expo / React Native (iOS, dev build): mikrofon → natywny moduł ggwave → bajty → protocol → UI
-  modules/ggwave/    # moduł Expo w Swifcie: TYLKO audio ↔ bajty, zero logiki protokołu
+apps/encoder/        # konsola nadawcy, Electron + React: stan rejonu → podpis → ramki → ggwave → głośnik albo WAV
+apps/decoder/        # Expo / React Native (iOS, dev build): mikrofon → natywny moduł mic (ggwave) → bajty → protocol → UI
+  modules/mic/       # moduł Expo (Swift + ggwave C++): TYLKO audio ↔ bajty, zero logiki protokołu
 tools/bench/         # skrypty pomiarowe, wyniki w docs/bench.md
 ```
 - Cała logika protokołu i kryptografii jest **tylko** w `packages/protocol`. Encoder i decoder jej nie powielają, a natywny moduł nie parsuje ramek.
@@ -105,7 +105,7 @@ apps/decoder/src/components/
   templates/   # layout ekranu bez danych
   screens/     # template + dane (stan i odbiór tylko tutaj albo w hookach)
 ```
-Jak nie wiesz, czy coś to molecule czy organism: ma stan → organism, nie ma → molecule. Nie dyskutujemy o tym dłużej niż minutę. Design tokeny (kolory, typografia) są w jednym pliku, który przyszłe GUI encodera też będzie importować.
+Jak nie wiesz, czy coś to molecule czy organism: ma stan → organism, nie ma → molecule. Nie dyskutujemy o tym dłużej niż minutę. Design tokeny (kolory, typografia) są w `packages/tokens`, z którego korzystają encoder i decoder.
 
 **Kontrakt (encoder ↔ decoder)**
 
