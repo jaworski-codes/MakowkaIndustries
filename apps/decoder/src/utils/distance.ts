@@ -1,4 +1,5 @@
 import type { LngLat } from '@maplibre/maplibre-react-native';
+import type { Strings } from '../data/strings';
 
 const EARTH_RADIUS_M = 6371000;
 const WALKING_SPEED_M_PER_MIN = 80;
@@ -11,9 +12,9 @@ export function distanceMeters([lng1, lat1]: LngLat, [lng2, lat2]: LngLat): numb
   return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(a));
 }
 
-export function formatWalkingDistance(meters: number): string {
+export function formatWalkingDistance(meters: number, t: Strings): string {
   const minutes = Math.max(1, Math.round(meters / WALKING_SPEED_M_PER_MIN));
   const rounded = Math.round(meters / 10) * 10;
-  const distance = rounded < 1000 ? `${rounded} m` : `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
-  return `${distance}, ${minutes} min pieszo`;
+  const distance = rounded < 1000 ? `${rounded} m` : `${(meters / 1000).toFixed(1).replace('.', t.decimalSeparator)} km`;
+  return t.walking(distance, minutes);
 }

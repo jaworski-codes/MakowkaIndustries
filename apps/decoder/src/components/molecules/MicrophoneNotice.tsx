@@ -1,4 +1,5 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useLanguage } from '../../hooks/useLanguage';
 import { colors, fontSizes, radii, spacing } from '../../theme/tokens';
 import { Button } from '../atoms/Button';
 
@@ -8,31 +9,24 @@ type Props = {
   onDismiss: () => void;
 };
 
-const copy = {
-  denied: {
-    title: 'Brak dostępu do mikrofonu',
-    description:
-      'Fala słucha komunikatów przez mikrofon. Włącz go w Ustawieniach: Fala › Mikrofon, a potem wróć i naciśnij Nasłuchuj.',
-  },
-  error: {
-    title: 'Nie udało się włączyć mikrofonu',
-    description: 'Mikrofon może być zajęty przez inną aplikację, na przykład rozmowę. Zakończ ją i spróbuj ponownie.',
-  },
-} as const;
-
 export function MicrophoneNotice({ reason, onOpenSettings, onDismiss }: Props) {
+  const { t } = useLanguage();
+  const copy =
+    reason === 'denied'
+      ? { title: t.micDeniedTitle, description: t.micDeniedDescription }
+      : { title: t.micErrorTitle, description: t.micErrorDescription };
   return (
     <View style={styles.card} accessibilityRole="alert">
-      <Text style={styles.title}>{copy[reason].title}</Text>
-      <Text style={styles.description}>{copy[reason].description}</Text>
+      <Text style={styles.title}>{copy.title}</Text>
+      <Text style={styles.description}>{copy.description}</Text>
       <View style={styles.actions}>
         {reason === 'denied' ? (
           <>
-            <Button label="Otwórz Ustawienia" onPress={onOpenSettings} />
-            <Button label="Zamknij" variant="secondary" onPress={onDismiss} />
+            <Button label={t.openSettings} onPress={onOpenSettings} />
+            <Button label={t.close} variant="secondary" onPress={onDismiss} />
           </>
         ) : (
-          <Button label="Zamknij" variant="secondary" onPress={onDismiss} />
+          <Button label={t.close} variant="secondary" onPress={onDismiss} />
         )}
       </View>
     </View>

@@ -28,26 +28,6 @@ const kindsByType: PointKind[] = [
   'assembly',
 ];
 
-export const pointKindLabels: Record<PointKind, string> = {
-  water: 'Woda',
-  generator: 'Agregat',
-  charging: 'Ładowanie telefonów',
-  pharmacy: 'Apteka',
-  shelter: 'Schron',
-  fuel: 'Paliwo',
-  food: 'Jedzenie',
-  medical: 'Punkt medyczny',
-  assembly: 'Punkt zbiórki',
-  other: 'Inny',
-};
-
-export const pointStatusLabels: Record<PointStatus, string> = {
-  open: 'Czynny',
-  limited: 'Ograniczony',
-  empty: 'Brak',
-  closed: 'Zamknięty',
-};
-
 export type MapPoint = {
   id: string;
   kind: PointKind;
@@ -72,9 +52,9 @@ export function toMapPoints(received: ReceivedState): MapPoint[] {
   });
 }
 
-export function formatHours(hours: Hours | undefined): string | null {
+export function formatHours(hours: Hours | undefined, allDay: string): string | null {
   if (!hours) return null;
-  if (hours === 'allDay') return 'całą dobę';
+  if (hours === 'allDay') return allDay;
   return `${formatSlot(hours.from)}–${formatSlot(hours.to)}`;
 }
 
