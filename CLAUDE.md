@@ -130,7 +130,7 @@ Każdy PR sprawdza agent, który go NIE pisał (osobna sesja: `/review-pr <nr>`,
 
 ## 9. Dokumentacja i stack
 
-- Dokumentacja w repo jest krótka: `README.md` (jak odpalić, max 15 linijek). Decyzje nie trafiają do gita.
+- Dokumentacja w repo jest krótka: `README.md` (opis projektu, struktura, jak odpalić; max ~70 linijek). Decyzje nie trafiają do gita.
 - **Decyzje:** zapadają w czacie z osobą, dla której pracujesz. Ticket z labelką `decision` i komentarz `Decyzja:` są opcjonalne: nie twórz ich bez prośby i nie traktuj ich braku jako blokera. Nie tworzysz plików w `docs/decisions/` ani nie commitujesz decyzji. **Wyjątek:** `packages/protocol/SECURITY.md` trzyma uzasadnienia decyzji bezpieczeństwa i tabelę ich historii. Każdy wiersz linkuje ticket albo PR (BHL-77). Istniejące komentarze `Decyzja:` w Linearze nadal obowiązują.
 - Komentarze w kodzie ograniczasz do minimum: tylko w kluczowych i naprawdę skomplikowanych miejscach (np. układ bajtów, kryptografia, obejście błędu biblioteki). Nie opisujesz w nich, co robi kod. Działanie systemu opisuje dokumentacja, nie komentarze.
 
