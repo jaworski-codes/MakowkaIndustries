@@ -40,7 +40,10 @@ export function useMicrophone(): Microphone {
       }
       await Mic.start(recordAudio);
       setStatus('listening');
-    })().catch(() => setStatus('error'));
+    })().catch((error: unknown) => {
+      console.warn('Microphone failed to start', error);
+      setStatus('error');
+    });
   }, []);
 
   const stop = useCallback(() => {

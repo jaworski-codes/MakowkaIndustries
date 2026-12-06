@@ -44,7 +44,6 @@ public class MicModule: Module {
 
     let session = AVAudioSession.sharedInstance()
     try session.setCategory(.playAndRecord, mode: .default, options: [.defaultToSpeaker, .mixWithOthers])
-    try? session.setPreferredSampleRate(Double(FALA_GGWAVE_SAMPLE_RATE))
     try session.setActive(true)
 
     let engine = AVAudioEngine()
