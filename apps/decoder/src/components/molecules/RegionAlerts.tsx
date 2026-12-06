@@ -41,7 +41,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     padding: spacing.m,
     borderRadius: radii.card,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   meta: {
     flexDirection: 'row',

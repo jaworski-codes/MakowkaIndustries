@@ -8,10 +8,9 @@ type Props = {
   point: MapPoint;
   distance: string | null;
   onNavigate: () => void;
-  onOpenSchedule: () => void;
 };
 
-export function PointCard({ point, distance, onNavigate, onOpenSchedule }: Props) {
+export function PointCard({ point, distance, onNavigate }: Props) {
   const hours = formatHours(point.hours);
   return (
     <View style={styles.card} accessibilityRole="summary">
@@ -39,7 +38,6 @@ export function PointCard({ point, distance, onNavigate, onOpenSchedule }: Props
 
       <View style={styles.actions}>
         <Button label="Prowadź" onPress={onNavigate} />
-        <Button label="Harmonogram" variant="secondary" onPress={onOpenSchedule} />
       </View>
     </View>
   );

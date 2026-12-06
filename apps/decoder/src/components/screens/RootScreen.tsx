@@ -5,16 +5,14 @@ import { AppHeader } from '../molecules/AppHeader';
 import { Language } from '../molecules/LanguageSwitch';
 import { TabBar } from '../molecules/TabBar';
 import { ScreenLayout } from '../templates/ScreenLayout';
-import { HistoryScreen } from './HistoryScreen';
 import { MapScreen } from './MapScreen';
-import { ScheduleScreen } from './ScheduleScreen';
+import { MessagesScreen } from './MessagesScreen';
 
-type Tab = 'map' | 'schedule' | 'history';
+type Tab = 'map' | 'messages';
 
 const tabs: { value: Tab; label: string }[] = [
   { value: 'map', label: 'Mapa' },
-  { value: 'schedule', label: 'Harmonogram' },
-  { value: 'history', label: 'Historia' },
+  { value: 'messages', label: 'Komunikaty' },
 ];
 
 export function RootScreen() {
@@ -39,11 +37,9 @@ export function RootScreen() {
           unverifiedAt={unverifiedAt === null ? null : formatTime(unverifiedAt)}
           onDismissUnverified={dismissUnverified}
           onFrame={onFrame}
-          onOpenSchedule={() => setTab('schedule')}
         />
       )}
-      {tab === 'schedule' && <ScheduleScreen />}
-      {tab === 'history' && <HistoryScreen history={history} />}
+      {tab === 'messages' && <MessagesScreen regions={regions} history={history} />}
     </ScreenLayout>
   );
 }
