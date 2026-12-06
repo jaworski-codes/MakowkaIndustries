@@ -21,7 +21,9 @@ function createWindow(): void {
 
   win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (new URL(url).protocol === 'https:') void shell.openExternal(url);
+    try {
+      if (new URL(url).protocol === 'https:') void shell.openExternal(url);
+    } catch {}
     return { action: 'deny' };
   });
   win.webContents.on('will-navigate', (event) => event.preventDefault());

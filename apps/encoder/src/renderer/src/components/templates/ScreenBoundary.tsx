@@ -2,7 +2,6 @@ import { Component, type ReactNode } from 'react';
 
 type State = { error: Error | null };
 
-/** Shows the error instead of a blank window when a screen crashes. */
 export class ScreenBoundary extends Component<{ children: ReactNode }, State> {
   state: State = { error: null };
 
