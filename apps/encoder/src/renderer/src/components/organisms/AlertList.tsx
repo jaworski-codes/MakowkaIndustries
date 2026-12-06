@@ -68,7 +68,7 @@ export function AlertList() {
               onChange={(v) => setValidMinutes(Number(v) as ValidMinutes)}
             />
             <span className="field-hint">
-              Liczona od nadania. Po tym czasie telefon przenosi komunikaty do historii, chyba że konsola nada je ponownie. Zmiana działa
+              Liczona od podpisu wiadomości. Po tym czasie telefon przenosi komunikaty do historii, chyba że konsola nada je ponownie. Zmiana działa
               od następnej podpisanej wiadomości: po zmianie komunikatów albo 15 min przed końcem ważności.
             </span>
           </div>
