@@ -1,7 +1,6 @@
 import { Assembler } from './assembler';
 import { verify, type Status } from './auth';
 import { decodeState, type DecodedRegionState } from './content';
-import { isWithinAlertRadius, type LatLon } from './geo';
 
 export interface Marker {
   issuedAt: number; // unix seconds
@@ -77,20 +76,4 @@ export class Receiver {
       received: { regionKey: key, keyId: v.keyId!, ...received, validUntil: v.validUntil!, state },
     };
   }
-}
-
-export const MAX_POSITION_AGE_S = 30 * 60;
-
-export interface PhonePosition extends LatLon {
-  fixedAt: number; // unix seconds; current GPS fix or the last persisted one
-}
-
-/**
- * SPEC "Zasięg alertów": alarm only for a newly accepted verified state with alerts, never for a drill.
- * A position older than 30 min counts as none; then R = 0 alarms and R > 0 does not.
- */
-export function shouldAlarm(r: ReceivedState, phone: PhonePosition | undefined, now: number): boolean {
-  if (r.state.alerts.length === 0 || r.state.drill) return false;
-  if (phone === undefined || now - phone.fixedAt >= MAX_POSITION_AGE_S) return r.state.alertRadius === 0;
-  return isWithinAlertRadius(r.state.center, r.state.alertRadius, phone);
 }
