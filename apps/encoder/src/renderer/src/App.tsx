@@ -17,7 +17,6 @@ export function App() {
           <ScreenBoundary key={section}>
             {section === 'points' && <PointsScreen />}
             {section === 'messages' && <MessagesScreen />}
-            {section === 'history' && <main className="console" />}
           </ScreenBoundary>
         </div>
       </BroadcastProvider>
