@@ -1,7 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useConsole } from '../../state/ConsoleState';
-import { useSigning } from '../../hooks/useSigning';
-import { toRegionState } from '../../domain/points';
+import { useBroadcastState } from '../../state/BroadcastState';
 import { Button } from '../atoms/Button';
 import { ErrorList, Field, TextInput } from '../atoms/Field';
 
@@ -9,9 +7,11 @@ const time = (unix: number) => new Date(unix * 1000).toLocaleTimeString('pl-PL',
 const framesWord = (n: number) => (n === 1 ? 'ramka' : n < 5 ? 'ramki' : 'ramek');
 
 export function SigningPanel() {
-  const { draft } = useConsole();
-  const { unlocked, busy, error, last, unlock, lock, sign } = useSigning();
+  const { signing, broadcast } = useBroadcastState();
+  const { unlocked, busy, unlock, lock } = signing;
+  const { onAir, starting, start, stop } = broadcast;
   const [password, setPassword] = useState('');
+  const errors = [signing.error, broadcast.error].filter((e): e is string => e !== null);
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -21,26 +21,35 @@ export function SigningPanel() {
   };
 
   return (
-    <section className="signing" aria-label="Klucz podpisu">
-      <h2 className="section-title">Klucz podpisu</h2>
+    <section className="signing" aria-label="Nadawanie">
+      <h2 className="section-title">Nadawanie</h2>
       {unlocked ? (
         <>
-          <p className="section-sub">Klucz demo odblokowany. Każda podpisana wiadomość dostaje nowe ID i jest ważna 60 minut.</p>
+          <p className="section-sub">
+            Konsola podpisuje stan rejonu i nadaje go w pętli przez głośnik. Zmiana stanu albo mniej niż 15 minut ważności
+            oznacza nową wiadomość z nowym ID.
+          </p>
           <div className="signing-actions">
-            <Button icon="send" disabled={busy} onClick={() => void sign(toRegionState(draft))}>
-              Podpisz stan rejonu
-            </Button>
+            {onAir ? (
+              <Button icon="close" onClick={stop}>
+                Zatrzymaj nadawanie
+              </Button>
+            ) : (
+              <Button icon="radio" disabled={busy || starting} onClick={() => void start()}>
+                {starting ? 'Podpisuję…' : 'Nadaj'}
+              </Button>
+            )}
             <Button variant="secondary" disabled={busy} onClick={() => void lock()}>
               Zablokuj klucz
             </Button>
           </div>
-          {last && (
+          {onAir && (
             <p className="signing-result" role="status">
-              Podpisano wiadomość nr {last.messageId}: {last.frames} {framesWord(last.frames)}, wydana {time(last.issuedAt)}, ważna do{' '}
-              {time(last.validUntil)}.
+              Nadaje wiadomość nr {onAir.messageId}: {onAir.frames} {framesWord(onAir.frames)}, wydana {time(onAir.issuedAt)}, ważna do{' '}
+              {time(onAir.validUntil)}.
             </p>
           )}
-          {last?.clockBehind && (
+          {onAir?.clockBehind && (
             <p className="signing-warning" role="alert">
               Zegar komputera cofnął się za ostatnią wiadomość. Czas wydania został przy poprzednim, sprawdź zegar.
             </p>
@@ -57,7 +66,7 @@ export function SigningPanel() {
           </Button>
         </form>
       )}
-      <ErrorList errors={error ? [error] : []} />
+      <ErrorList errors={errors} />
     </section>
   );
 }
