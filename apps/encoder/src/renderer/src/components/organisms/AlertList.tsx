@@ -4,6 +4,8 @@ import { useConsole } from '../../state/ConsoleState';
 import { alertText, toneOf, topicOf } from '../../domain/alerts';
 import { DEFAULT_REPEATS, estimate } from '../../domain/airtime';
 import { ALERT_RADII } from '../../domain/region';
+import { VALIDITY_OPTIONS, type ValidMinutes } from '../../domain/validity';
+import { useBroadcastState } from '../../state/BroadcastState';
 import { ExerciseToggle } from '../molecules/ExerciseToggle';
 import { SizeEstimate } from '../molecules/SizeEstimate';
 import { IconButton } from '../atoms/Button';
@@ -11,6 +13,7 @@ import { Segmented } from '../atoms/Field';
 
 export function AlertList() {
   const { draft, setAlerts, setDrill, setAlertRadius } = useConsole();
+  const { validMinutes, setValidMinutes } = useBroadcastState();
   const size = useMemo(() => estimate(draft), [draft]);
 
   const move = (index: number, by: -1 | 1) => {
@@ -55,6 +58,19 @@ export function AlertList() {
               onChange={(v) => setAlertRadius(Number(v))}
             />
             <span className="field-hint">Koło wokół środka rejonu. Telefon poza nim pokaże komunikaty jako dotyczące innego obszaru.</span>
+          </div>
+          <div className="field">
+            <span className="field-label">Ważność komunikatów</span>
+            <Segmented
+              label="Ważność komunikatów"
+              options={VALIDITY_OPTIONS.map((o) => ({ value: String(o.minutes), label: o.label }))}
+              value={String(validMinutes)}
+              onChange={(v) => setValidMinutes(Number(v) as ValidMinutes)}
+            />
+            <span className="field-hint">
+              Liczona od nadania. Po tym czasie telefon przenosi komunikaty do historii, chyba że konsola nada je ponownie. Im dłuższa
+              ważność, tym dłużej stare nagranie może udawać aktualne komunikaty.
+            </span>
           </div>
           <ExerciseToggle checked={draft.drill} onChange={setDrill} />
           <SizeEstimate estimate={size} repeats={DEFAULT_REPEATS} />
