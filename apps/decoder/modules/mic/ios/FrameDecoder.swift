@@ -8,11 +8,15 @@ final class FrameDecoder {
   private var instance: Int32
   private var file: AVAudioFile?
   private let onFrame: ([UInt8]) -> Void
+  private let onUndecoded: () -> Void
   private var payload = [UInt8](repeating: 0, count: Int(FALA_GGWAVE_MAX_PAYLOAD))
   private var pending = [Float](repeating: 0, count: Int(FALA_GGWAVE_CHUNK))
   private var filled = 0
 
-  init?(input: AVAudioFormat, recordTo url: URL?, onFrame: @escaping ([UInt8]) -> Void) {
+  init?(
+    input: AVAudioFormat, recordTo url: URL?, onFrame: @escaping ([UInt8]) -> Void,
+    onUndecoded: @escaping () -> Void
+  ) {
     guard
       let format = AVAudioFormat(
         commonFormat: .pcmFormatFloat32, sampleRate: Double(FALA_GGWAVE_SAMPLE_RATE), channels: 1, interleaved: false)
@@ -28,6 +32,7 @@ final class FrameDecoder {
     self.converter = converter
     self.instance = instance
     self.onFrame = onFrame
+    self.onUndecoded = onUndecoded
     if let url {
       file = try? AVAudioFile(
         forWriting: url,
@@ -66,7 +71,11 @@ final class FrameDecoder {
       at += n
       if filled == pending.count {
         let length = fala_ggwave_decode(instance, pending, Int32(filled), &payload, Int32(payload.count))
-        if length > 0 { onFrame(Array(payload[0..<Int(length)])) }
+        if length > 0 {
+          onFrame(Array(payload[0..<Int(length)]))
+        } else if length < 0 {
+          onUndecoded()
+        }
         filled = 0
       }
     }

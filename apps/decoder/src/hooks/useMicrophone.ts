@@ -14,7 +14,8 @@ export type Microphone = {
 };
 
 const silenceDb = -60;
-const recordAudio = __DEV__;
+// Debug only: writes every listening session to Documents/fala-*.wav (~5.8 MB/min) and never deletes them.
+const recordAudio = false;
 const loudDb = -10;
 
 export function useMicrophone(): Microphone {

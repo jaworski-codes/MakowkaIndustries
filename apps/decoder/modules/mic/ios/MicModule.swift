@@ -14,7 +14,7 @@ public class MicModule: Module {
   public func definition() -> ModuleDefinition {
     Name("Mic")
 
-    Events("onLevel", "onFrame")
+    Events("onLevel", "onFrame", "onUndecoded")
 
     AsyncFunction("requestPermission") { (promise: Promise) in
       if #available(iOS 17.0, *) {
@@ -55,9 +55,10 @@ public class MicModule: Module {
     }
 
     guard
-      let decoder = FrameDecoder(input: format, recordTo: record ? Self.recordingURL() : nil, onFrame: { [weak self] bytes in
-        self?.sendEvent("onFrame", ["bytes": bytes.map { Int($0) }])
-      })
+      let decoder = FrameDecoder(
+        input: format, recordTo: record ? Self.recordingURL() : nil,
+        onFrame: { [weak self] bytes in self?.sendEvent("onFrame", ["bytes": bytes.map { Int($0) }]) },
+        onUndecoded: { [weak self] in self?.sendEvent("onUndecoded", [:]) })
     else {
       try? session.setActive(false, options: .notifyOthersOnDeactivation)
       throw MicUnavailableException()
