@@ -29,3 +29,9 @@
 .panel-body > * { flex: none; }
 .size-row { display: flex; gap: 14px; font-size: 13px; color: var(--c-text-muted); }
 .size-row strong { color: var(--c-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* signing key */
+.signing { display: flex; flex-direction: column; gap: 10px; padding-top: 16px; border-top: 1px solid var(--c-border); }
+.signing-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.signing-result { font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; }
+.signing-warning { font-size: 13px; line-height: 18px; padding: 10px 12px; border-radius: var(--r-lg); border: 1px solid var(--s-warning); }

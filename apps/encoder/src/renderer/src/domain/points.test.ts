@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { decodeState, encodeState } from '@fala/protocol';
 import { DEMO_CENTER, EMPTY_STATE } from './region';
-import { buildPoint, kindOf, offsetOf, parseHours, positionOf, sanitizePoint, timeToSlot, typeOf, type PointForm } from './points';
+import { buildPoint, kindOf, offsetOf, parseHours, positionOf, sanitizePoint, timeToSlot, toRegionState, typeOf, type PointForm } from './points';
+
+describe('toRegionState', () => {
+  it('drops console-only fields before the state leaves the renderer', () => {
+    const point = { id: 'p1', label: 'Beczkowóz', type: 1, dx: 10, dy: -20, status: 'open' as const, hours: 'allDay' as const };
+    const state = toRegionState({ ...EMPTY_STATE, points: [point] });
+    expect(state.points).toEqual([{ type: 1, dx: 10, dy: -20, status: 'open', hours: 'allDay' }]);
+    expect(encodeState(state)).toEqual(encodeState({ ...EMPTY_STATE, points: [point] }));
+  });
+});
 
 const form = (over: Partial<PointForm> = {}): PointForm => ({
   kind: 'water',

@@ -7,6 +7,7 @@ import { ExerciseToggle } from '../molecules/ExerciseToggle';
 import { SizeEstimate } from '../molecules/SizeEstimate';
 import { Button, IconButton } from '../atoms/Button';
 import { AlertPicker } from './AlertPicker';
+import { SigningPanel } from './SigningPanel';
 
 export function AlertList() {
   const { draft, setAlerts, setDrill } = useConsole();
@@ -43,6 +44,7 @@ export function AlertList() {
         {full && <p className="field-hint">Najwyżej {MAX_ALERTS} komunikatów naraz. Usuń któryś, żeby dodać nowy.</p>}
         <ExerciseToggle checked={draft.drill} onChange={setDrill} />
         <SizeEstimate estimate={size} repeats={DEFAULT_REPEATS} />
+        <SigningPanel />
       </div>
       {picking && (
         <AlertPicker
