@@ -21,6 +21,7 @@ Format bajtów jest kontraktem obu stron i siedzi w `packages/protocol/SPEC.md` 
 ```
 packages/
   protocol/        ramki, treść STAN, kodek punktów, podpis i weryfikacja, składanie ramek; bez Node/RN/audio
+    README.md      jak działa kodek: nadawanie i odbiór
     SPEC.md        kontrakt: układ bajtów, statusy verify(), wektory testowe
     SECURITY.md    dlaczego tak zabezpieczamy (decyzje i ich historia)
     THREATS.md     model zagrożeń: ataki T1…, obrona i test dla każdego
