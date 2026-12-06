@@ -57,3 +57,5 @@ npm run ios:device -w @fala/decoder  # build przez Xcode i instalacja na iPhonie
 ```
 
 Klucze prywatne nigdy nie trafiają do repo (`*.key`, `*.key.enc` i `keys/` są w `.gitignore`).
+
+Dokumentacja techniczna konsoli nadawcy: `apps/encoder/README.md`.
