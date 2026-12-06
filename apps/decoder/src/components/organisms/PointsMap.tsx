@@ -4,10 +4,11 @@ import { Camera, GeoJSONSource, Layer, Map, UserLocation, ViewAnnotation } from 
 import { MapPoint, mapCenter } from '../../data/points';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useMapTilesUrl } from '../../hooks/useMapTilesUrl';
+import { useHeading } from '../../hooks/useHeading';
 import { useUserPosition } from '../../hooks/useUserPosition';
 import { buildMapStyle } from '../../theme/mapStyle';
 import { colors, pointStyles } from '../../theme/tokens';
-import { distanceMeters, formatWalkingDistance } from '../../utils/distance';
+import { bearingDegrees, distanceMeters, formatWalkingDistance } from '../../utils/distance';
 import { PointPin } from '../atoms/PointPin';
 import { EmptyState } from '../molecules/EmptyState';
 import { PointCard } from '../molecules/PointCard';
@@ -22,6 +23,7 @@ export function PointsMap({ points, overlay }: Props) {
   const tiles = useMapTilesUrl();
   const position = useUserPosition();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const heading = useHeading(position.granted && selectedId !== null);
   // Workaround (MapLibre RN 11.5, iOS): a pin tap also fires Map.onPress, and stopPropagation()
   // on the source does not prevent it (checked on device). Ignore map taps right after a selection.
   const selectedAt = useRef(0);
@@ -49,6 +51,8 @@ export function PointsMap({ points, overlay }: Props) {
   const selected = points.find((point) => point.id === selectedId) ?? null;
   const distance =
     selected && position.lngLat ? formatWalkingDistance(distanceMeters(position.lngLat, selected.lngLat), t) : null;
+  const direction =
+    selected && position.lngLat && heading !== null ? bearingDegrees(position.lngLat, selected.lngLat) - heading : null;
 
   if (tiles.status === 'error') {
     return <EmptyState title={t.noMapTitle} description={t.noMapDescription} />;
@@ -118,6 +122,7 @@ export function PointsMap({ points, overlay }: Props) {
           <PointCard
             point={selected}
             distance={distance}
+            direction={direction}
             onNavigate={() => navigate(selected)}
           />
         </View>

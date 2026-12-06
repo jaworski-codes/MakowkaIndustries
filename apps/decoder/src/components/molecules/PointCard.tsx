@@ -4,15 +4,17 @@ import { MapPoint, formatHours } from '../../data/points';
 import { useLanguage } from '../../hooks/useLanguage';
 import { colors, fontSizes, pointStyles, radii, spacing } from '../../theme/tokens';
 import { Button } from '../atoms/Button';
+import { DirectionArrow } from '../atoms/DirectionArrow';
 import { Icon } from '../atoms/Icon';
 
 type Props = {
   point: MapPoint;
   distance: string | null;
+  direction: number | null;
   onNavigate: () => void;
 };
 
-export function PointCard({ point, distance, onNavigate }: Props) {
+export function PointCard({ point, distance, direction, onNavigate }: Props) {
   const { t } = useLanguage();
   const hours = formatHours(point.hours, t.allDay);
   const { color, icon } = pointStyles[point.kind];
@@ -32,9 +34,13 @@ export function PointCard({ point, distance, onNavigate }: Props) {
           <Text style={styles.valueStrong}>{t.pointStatuses[point.status]}</Text>
           {hours && <Text style={styles.value}>, {hours}</Text>}
         </Row>
-        <Row label={t.distance}>
-          <Text style={distance ? styles.value : styles.valueMuted}>{distance ?? t.noGps}</Text>
-        </Row>
+        <View style={styles.row}>
+          <Text style={styles.label}>{t.distance}</Text>
+          <View style={styles.distanceValue}>
+            {distance && direction !== null && <DirectionArrow degrees={direction} color={colors.text} />}
+            <Text style={[styles.rowValue, distance ? styles.value : styles.valueMuted]}>{distance ?? t.noGps}</Text>
+          </View>
+        </View>
         <Row label={t.sender}>
           <Text style={styles.value}>{point.sender}</Text>
         </Row>
@@ -105,6 +111,12 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: fontSizes.body,
     lineHeight: 20,
+  },
+  distanceValue: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.s,
   },
   value: {
     color: colors.text,

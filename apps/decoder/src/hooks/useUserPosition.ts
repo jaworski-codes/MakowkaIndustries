@@ -19,7 +19,7 @@ export function useUserPosition(): UserPosition {
       if (cancelled || status !== 'granted') return;
       setState((prev) => ({ ...prev, granted: true }));
       subscription = await Location.watchPositionAsync(
-        { accuracy: Location.Accuracy.Balanced, distanceInterval: 20 },
+        { accuracy: Location.Accuracy.High, distanceInterval: 5 },
         ({ coords }) => {
           if (!cancelled) setState({ granted: true, lngLat: [coords.longitude, coords.latitude] });
         },
