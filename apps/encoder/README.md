@@ -1,163 +1,269 @@
-# @fala/encoder: konsola nadawcy
+# Fala Konsola (`@fala/encoder`)
 
-Aplikacja Electron (main + preload + renderer React). Zamienia stan rejonu (`RegionState`) na podpisane ramki (`buildBroadcast` z `@fala/protocol`), ramki na dźwięk ggwave `audible-fastest` i odtwarza go przez WebAudio. Działa offline: nie ma serwera ani zapytań sieciowych.
+Dokumentacja techniczna aplikacji nadawcy. Jest dla osób, które rozwijają konsolę albo chcą zrozumieć, jak działa w środku.
 
-Kontrakt bajtów jest w `packages/protocol/SPEC.md`, a podpis i klucze w `packages/protocol/SECURITY.md`. Tutaj opisuję tylko to, co robi konsola.
+## Spis treści
 
-## Uruchomienie
+1. [W skrócie](#1-w-skrócie)
+2. [Uruchomienie](#2-uruchomienie)
+3. [Jak zbudowana jest aplikacja](#3-jak-zbudowana-jest-aplikacja)
+4. [Droga komunikatu: od kliknięcia do dźwięku](#4-droga-komunikatu-od-kliknięcia-do-dźwięku)
+5. [Klucz i podpis](#5-klucz-i-podpis)
+6. [Nadawanie](#6-nadawanie)
+7. [Dane operatora i rejon](#7-dane-operatora-i-rejon)
+8. [Mapa offline](#8-mapa-offline)
+9. [Zabezpieczenia okna](#9-zabezpieczenia-okna)
+10. [Testy](#10-testy)
+11. [Narzędzie wiersza poleceń](#11-narzędzie-wiersza-poleceń)
+12. [Komunikaty błędów](#12-komunikaty-błędów)
+13. [Ograniczenia](#13-ograniczenia)
+14. [Słowniczek](#14-słowniczek)
 
-Z roota repo (Node 22+):
+## 1. W skrócie
+
+Konsola to aplikacja na laptopa dla sztabu kryzysowego. Operator wybiera komunikaty ze słownika i zaznacza na mapie punkty pomocy. Konsola składa z tego **stan rejonu**, podpisuje go kluczem sztabu, dzieli na **ramki** i zamienia je w dźwięk. Telefon z aplikacją Fala odbiera ten dźwięk mikrofonem, sprawdza podpis i pokazuje komunikaty.
+
+Najważniejsze założenia:
+
+- **Pełny offline.** Konsola nie ma serwera i nie wysyła nic do sieci. Mapa, podpis i generowanie dźwięku działają lokalnie.
+- **Logika protokołu jest w jednym miejscu.** Układ bajtów i kryptografię realizuje `packages/protocol`, a konsola tylko z niego korzysta. Kontrakt opisuje `packages/protocol/SPEC.md`, a decyzje bezpieczeństwa `packages/protocol/SECURITY.md`.
+- **Klucz prywatny nigdy nie trafia do interfejsu.** Podpisuje wyłącznie proces główny aplikacji (patrz [rozdział 3](#3-jak-zbudowana-jest-aplikacja)).
+
+## 2. Uruchomienie
+
+Wymagania: Node 22+. Polecenia uruchamia się z katalogu głównego repozytorium.
 
 ```
-npm install
-npm run map:warsaw -w @fala/encoder   # PMTiles do apps/encoder/resources/map (raz, wymaga sieci; poza gitem)
-node tools/keys/keygen.mts            # keys/demo.key.enc (hasło ≥ 12 znaków), klucz publiczny hex na stdout
-npm run dev -w @fala/encoder          # electron-vite dev
+npm install                           # zależności całego monorepo
+npm run map:warsaw -w @fala/encoder   # pobranie mapy offline (raz, wymaga internetu)
+node tools/keys/keygen.mts            # wygenerowanie klucza sztabu (raz, hasło min. 12 znaków)
+npm run dev -w @fala/encoder          # start konsoli w trybie deweloperskim
 ```
 
-| Zmienna | Domyślnie | Znaczenie |
+- **Mapa** trafia do `apps/encoder/resources/map/` i nie jest w gicie.
+- **Klucz** trafia do `keys/demo.key.enc`, zaszyfrowany hasłem. `keygen` wypisuje też klucz publiczny w formacie hex.
+- **Aplikacja mobilna** ma klucz publiczny sztabu wpisany w `apps/decoder/src/data/trustedKeys.ts` (`keyId: 0`). Po wygenerowaniu nowego klucza trzeba tam podmienić wartość, inaczej telefon odrzuci każdy podpis.
+
+| Zmienna środowiskowa | Domyślna wartość | Znaczenie |
 |---|---|---|
-| `FALA_KEY_FILE` | `<repo>/keys/demo.key.enc` | plik klucza (zaszyfrowany hasłem, format z `keyfile.ts`) |
+| `FALA_KEY_FILE` | `<repo>/keys/demo.key.enc` | ścieżka do zaszyfrowanego pliku klucza |
 
-Klucz publiczny z `keygen` musi się zgadzać z wpisem `keyId: 0` w `apps/decoder/src/data/trustedKeys.ts`. Po wygenerowaniu nowego klucza trzeba podmienić tam hex, inaczej telefon odrzuci podpis (`invalid`).
+## 3. Jak zbudowana jest aplikacja
 
-## Architektura
+Konsola jest napisana w **Electronie**, czyli frameworku do aplikacji desktopowych zbudowanych z technologii webowych. Aplikacja Electron składa się z dwóch rodzajów procesów, które celowo mają różne uprawnienia:
+
+| Część | Co to jest | Co robi w konsoli | Katalog |
+|---|---|---|---|
+| **Proces główny** (*main*) | proces Node.js z dostępem do dysku i systemu | trzyma klucz, podpisuje, generuje dźwięk, serwuje mapę | `src/main/` |
+| **Renderer** | okno aplikacji, czyli strona React | interfejs operatora, odtwarzanie dźwięku | `src/renderer/` |
+| **Preload** | mały skrypt uruchamiany w oknie przed interfejsem | udostępnia oknu 4 ściśle określone funkcje procesu głównego | `src/preload/` |
+
+Okno nie ma dostępu do dysku ani do klucza. Kiedy potrzebuje coś podpisać, wysyła wiadomość do procesu głównego i czeka na odpowiedź. Ten mechanizm to **IPC** (*inter-process communication*, komunikacja między procesami). Dzięki takiemu podziałowi nawet błąd w interfejsie nie daje dostępu do klucza.
 
 ```mermaid
 flowchart LR
-  R[renderer<br/>ConsoleState → RegionState] -- "broadcast:prepare(state)" --> M[main<br/>broadcaster → signer]
-  M -- buildBroadcast --> P["@fala/protocol"]
-  M -- framesToSamples --> G[ggwave WASM<br/>48 kHz f32]
-  M -- "{ onAir, samples, sampleRate }" --> R
-  R --> A[WebAudio<br/>useBroadcast]
+  subgraph okno [Renderer: okno aplikacji]
+    UI[Interfejs operatora] --> HB[useBroadcast]
+    HB --> WA[Odtwarzanie dźwięku]
+  end
+  subgraph glowny [Proces główny]
+    B[Broadcaster] --> S[Signer: klucz i podpis]
+    S --> PR["@fala/protocol"]
+    B --> GG[ggwave: ramki na dźwięk]
+  end
+  HB -- "IPC: przygotuj nadanie" --> B
+  B -- "IPC: dźwięk i podsumowanie" --> HB
 ```
+
+### Funkcje dostępne dla okna
+
+Preload wystawia w oknie obiekt `window.fala` i tylko przez niego okno rozmawia z procesem głównym:
+
+| Funkcja | Kanał IPC | Odpowiedź |
+|---|---|---|
+| `keyStatus()` | `key:status` | czy klucz jest odblokowany |
+| `unlockKey(password)` | `key:unlock` | sukces albo powód odmowy |
+| `lockKey()` | `key:lock` | blokuje klucz i czyści pamięć podręczną nadania |
+| `prepareBroadcast(state)` | `broadcast:prepare` | gotowy dźwięk (`Float32Array`, 48 kHz) z podsumowaniem albo powód odmowy |
+
+Proces główny obsługuje tylko wywołania z własnego okna aplikacji. Każde inne dostaje odpowiedź `forbidden`.
+
+### Układ katalogów
 
 ```
 src/
-  main/       index.ts (okno, schemat fala://), signing.ts (IPC), signer.ts, broadcast.ts, issue.ts, mapFiles.ts
-  preload/    contextBridge: window.fala
-  renderer/   React; domain/ (czyste funkcje), state/, hooks/, components/ (atomic design, CLAUDE.md §7)
-  audio/      ggwave.ts (ramki ↔ próbki), wav.ts, cli.ts
+  main/       proces główny: okno, IPC, klucz, podpis, licznik wiadomości, mapa
+  preload/    most między oknem a procesem głównym
+  renderer/   interfejs React
+    domain/   czyste funkcje: punkty, alerty, rejon, szacowanie czasu nadania
+    state/    stan aplikacji (szkic operatora, nadawanie)
+    hooks/    logika nadawania i odblokowania klucza
+    components/  komponenty w atomic design (CLAUDE.md, rozdział 7)
+  audio/      ggwave: ramki na dźwięk i z powrotem, pliki WAV, CLI
 ```
 
-Konsola nie koduje bajtów ani nie podpisuje po swojemu. Woła tylko `@fala/protocol` (`encodeState`, `splitFrames`, `buildBroadcast`, `decryptSecretKey`).
+## 4. Droga komunikatu: od kliknięcia do dźwięku
 
-### IPC (`preload/index.ts`, `main/signing.ts`)
+1. **Operator edytuje szkic.** Interfejs trzyma komunikaty, zasięg, tryb ćwiczeń i punkty jako `ConsoleDraft`.
+2. **Szkic staje się stanem rejonu.** Funkcja `toRegionState` usuwa pola potrzebne tylko konsoli (np. nazwę punktu) i zostawia `RegionState`, czyli dokładnie to, co poleci w eterze.
+3. **Okno prosi o nadanie.** `prepareBroadcast(state)` przekazuje stan przez IPC do procesu głównego.
+4. **Proces główny podpisuje.** `buildBroadcast` z `@fala/protocol` koduje stan, dokleja 53-bajtową stopkę z podpisem i dzieli wynik na ramki (do 140 B każda, najwyżej 15 ramek).
+5. **Ramki stają się dźwiękiem.** `framesToSamples` zamienia każdą ramkę na jeden sygnał ggwave w trybie `audible-fastest` (słyszalny, najszybszy), z 0,1 s ciszy między ramkami.
+6. **Okno odtwarza dźwięk** przez WebAudio, raz albo w pętli (patrz [rozdział 6](#6-nadawanie)).
 
-| `window.fala.*` | Kanał | Zwraca |
+## 5. Klucz i podpis
+
+Kod: `src/main/signer.ts`, `src/main/issue.ts`, `src/main/signing.ts`.
+
+**Odblokowanie.** Klucz jest zapisany na dysku w postaci zaszyfrowanej hasłem. Po podaniu hasła proces główny odszyfrowuje go i trzyma wyłącznie w pamięci. Zablokowanie nadpisuje bajty klucza zerami. Konsola odmawia odblokowania klucza testowego ze `SPEC.md`, bo jego część prywatna jest publiczna i każdy mógłby nim podpisać fałszywy komunikat.
+
+**Numer wiadomości.** Każda nowa wiadomość dostaje kolejny 16-bitowy numer. Telefon rozpoznaje po nim powtórki, więc ten sam numer nie może trafić do dwóch różnych wiadomości:
+
+- Numer i czas wydania ostatniej wiadomości są zapisywane w `<katalog danych aplikacji>/issue-key0.json`, **zanim** ramki trafią do okna. Nawet awaria w trakcie nadawania nie spowoduje ponownego użycia numeru.
+- Zapis jest atomowy: najpierw plik tymczasowy, potem podmiana.
+- Podpisy wykonują się jeden po drugim, w kolejce. Dwa równoczesne żądania nie dostaną tego samego numeru.
+- Po 65 535 licznik wraca do 0.
+- Jeśli plik licznika jest uszkodzony, konsola odmawia podpisu zamiast zaczynać od zera.
+
+**Czas wydania** jest zaokrąglany w dół do pełnej minuty i nigdy się nie cofa. Jeśli zegar komputera jest więcej niż 300 s za ostatnią podpisaną wiadomością, konsola odmawia podpisu, bo telefony i tak odrzuciłyby taki komunikat. Przy mniejszym cofnięciu podpisuje i ostrzega operatora.
+
+**Parametry podpisu:** `keyId = 0`, ważność 60 minut.
+
+## 6. Nadawanie
+
+Kod: `src/main/broadcast.ts`, `src/renderer/src/hooks/useBroadcast.ts`, `src/renderer/src/domain/airtime.ts`.
+
+### Tryby
+
+| Tryb | Liczba przebiegów | Zachowanie przy zmianie stanu |
 |---|---|---|
-| `keyStatus()` | `key:status` | `boolean` |
-| `unlockKey(password)` | `key:unlock` | `{ ok: true } \| { ok: false, reason }` |
-| `lockKey()` | `key:lock` | czyści wiadomość zapamiętaną w broadcasterze, zeruje klucz (`fill(0)`) |
-| `prepareBroadcast(state)` | `broadcast:prepare` | `{ ok: true, onAir, samples: Float32Array, sampleRate } \| { ok: false, reason }` |
+| **Nadaj 2×** | 2 | zmiana w trakcie nadawania nie trafia do eteru; trzeba nadać ponownie |
+| **Nadawaj w pętli** | do zatrzymania | nowy stan trafia do eteru 2 s po ostatniej edycji |
 
-Każdy handler sprawdza, czy wywołanie przyszło z okna aplikacji (`BrowserWindow.fromWebContents`). Jeśli nie, zwraca `forbidden`. Klucz prywatny nie opuszcza domknięcia w `createSigner` w procesie main.
+**Przebieg** to jednokrotne odtworzenie wszystkich ramek wiadomości. Między przebiegami jest 0,1 s ciszy. Nowa wiadomość zaczyna grać dopiero po zakończeniu bieżącego przebiegu, więc ramki dwóch wiadomości nigdy się nie mieszają.
 
-### Podpis i licznik (`main/signer.ts`, `main/issue.ts`)
+### Ponowne użycie podpisu
 
-- `unlock` odrzuca `TEST_KEY` ze SPEC, bo jego klucz prywatny jest publiczny.
-- `unlock`, `sign` i `lock` idą przez kolejkę (`serial`), żeby dwa podpisy nie wzięły tego samego ID wiadomości.
-- Stan licznika: `<userData>/issue-key0.json` = `{ messageId, issuedAt }`. Zapis idzie przez `.tmp` + `rename` **przed** zwróceniem ramek.
-- `nextIssue`:
-  - `messageId = (last + 1) & 0xffff`
-  - `issuedAt = max(teraz obcięte do minuty, last.issuedAt)`
-  - jeśli `last.issuedAt − now > CLOCK_TOLERANCE_S` (300 s), podpis jest odrzucany
-  - przy mniejszym cofnięciu zegara podpis przechodzi z `clockBehind: true`
-- Gdy plik licznika jest uszkodzony, podpis jest odrzucany. Licznik nie startuje od zera.
-- `keyId = 0`, `validMinutes = 60`.
+Proces główny pamięta ostatnio podpisaną wiadomość. Jeśli stan się nie zmienił i do końca ważności zostało co najmniej 15 minut, oddaje ten sam dźwięk bez ponownego podpisu. Powtórki mają więc identyczne bajty, a nowy numer wiadomości powstaje tylko wtedy, gdy jest naprawdę potrzebny. W trybie pętli okno co 60 s pyta, czy wiadomość wymaga odświeżenia. Gdy ważność się kończy, proces główny podpisuje ją od nowa.
 
-### Ponowne użycie podpisu (`main/broadcast.ts`)
+### Czas nadania
 
-Broadcaster pamięta ostatnią wiadomość `{ JSON.stringify(state), onAir, samples }`. Ten sam stan nie jest podpisywany ponownie, dopóki zostaje ≥ `RESIGN_BEFORE_S` (15 min) ważności (BHL-88). Powtórka gra więc identyczne bajty, a nowe ID powstaje tylko przy zmianie stanu albo kończącej się ważności. `prepare` i `forget` też idą przez kolejkę.
+Konsola szacuje czas nadania na bieżąco wzorem:
 
-### Nadawanie (`renderer/src/hooks/useBroadcast.ts`)
+```
+czas = 0,9 s × liczba ramek + 0,033 s × liczba bajtów w eterze + 0,1 s × (liczba ramek − 1)
+```
 
-| Tryb | Przebiegi | Odświeżanie |
+Stałe pochodzą z pomiaru, a nie z protokołu. Pomiar w `docs/bench.md` potwierdził wzór (368 B w 15,3 s) i dał przepływność 164 bit/s.
+
+| Zawartość | Rozmiar z podpisem | Ramki | Jeden przebieg | Dwa przebiegi |
+|---|---|---|---|---|
+| 3 punkty | 79 B | 1 | 3,6 s | 7,3 s |
+| 20 punktów | 181 B | 2 | 8,1 s | ok. 16 s |
+
+**Dlaczego dwa przebiegi.** Telefon składa wiadomość z ramek pochodzących z różnych przebiegów. `SPEC.md` zakłada ok. 6% zgubionych ramek, a przy takiej stracie dwa przebiegi dają co najmniej 99% szans na odbiór. W pomiarze straty wyniosły 0% w ciszy z 1 m i 42,5% przy rozmowie tuż przy mikrofonie telefonu. W hałasie lepiej więc nadawać w pętli.
+
+## 7. Dane operatora i rejon
+
+Kod: `src/renderer/src/domain/`, `src/renderer/src/state/`.
+
+- **Zapis szkicu.** Wszystko, co ustawi operator, jest zapisywane w `localStorage` (klucz `fala.v3.draft`) i wraca po ponownym uruchomieniu.
+- **Kontrola zapisanych danych.** Przy starcie `parseDraft` sprawdza szkic i odrzuca to, czego protokół nie zakoduje: nieznane i powtórzone kody alertów, nadmiarowe alerty (ponad 15), uszkodzone punkty oraz punkty, przez które stan nie zmieściłby się w 15 ramkach.
+- **Rejon.** Na razie jest jeden i stały: Warszawa, środek (52.2297, 21.0122). Telefon rozróżnia rejony po środku, więc nie może się on zmieniać między wiadomościami.
+- **Zasięg alertów:** 20 km, 52 km, 100 km, 200 km albo cała Polska (`ALERT_RADII` w `domain/region.ts`).
+- **Słownik komunikatów** (`domain/alerts.ts`) jest kopią tabeli ze `SPEC.md`. Docelowo powinien trafić do `packages/protocol`, wspólnego z aplikacją mobilną.
+- **Punkty pomocy** (`domain/points.ts`):
+  - położenie zaokrąglane do 10 m, w promieniu 20 km od środka rejonu
+  - godziny tylko pełne i połówki (kwadranse są odrzucane z komunikatem, nie zaokrąglane)
+  - nazwa punktu zostaje w konsoli i nie trafia do eteru
+
+## 8. Mapa offline
+
+Kod: `src/main/mapFiles.ts`.
+
+Mapa to jeden plik w formacie **PMTiles** (dane OpenStreetMap w stylu Protomaps). Okno nie czyta plików bezpośrednio, więc proces główny udostępnia mapę pod własnym adresem `fala://`, działającym jak mały lokalny serwer plików bez sieci:
+
+- odpowiada fragmentami pliku (nagłówek HTTP `Range`), bo tak czyta mapę biblioteka PMTiles
+- odrzuca ścieżki wychodzące poza katalog mapy (403) i zakresy spoza pliku (416)
+
+Obszar mapy jest ten sam co w aplikacji mobilnej (`tools/map/fetch-map.mjs`).
+
+## 9. Zabezpieczenia okna
+
+Kod: `src/main/index.ts`, `src/renderer/index.html`.
+
+- **Izolacja kontekstu i piaskownica** (`contextIsolation`, `sandbox`). Kod interfejsu nie ma dostępu do Node.js ani do systemu.
+- **Brak nawigacji.** Okno nie może przejść pod inny adres. Próby otwarcia nowego okna są blokowane, a linki `https:` otwiera przeglądarka systemowa.
+- **Content Security Policy** w `index.html` ogranicza źródła skryptów i zasobów.
+
+## 10. Testy
+
+```
+npm test -w @fala/encoder   # testy konsoli (vitest)
+npm run typecheck           # sprawdzenie typów wszystkich paczek
+```
+
+| Plik | Zakres |
+|---|---|
+| `main/signer.test.ts` | podpis zgodny z kluczem demo, złe hasło, brak pliku, licznik po restarcie, cofnięty zegar, równoległe podpisy, uszkodzony licznik, odrzucenie klucza testowego, blokada |
+| `main/issue.test.ts` | numeracja od 0, przejście licznika przez 65 535, czas wydania bez cofania, granica 300 s |
+| `main/broadcast.test.ts` | dźwięk dekoduje się do poprawnie podpisanych ramek, brak ponownego podpisu tego samego stanu, ponowny podpis przed końcem ważności, równoległe żądania |
+| `audio/audio.test.ts` | ramki → WAV → ramki bez zmian bitu, pętla słyszalna w każdym przebiegu, czas zgodny ze wzorem, odrzucenie ramek ponad 140 B |
+| `domain/airtime.test.ts` | szacunek zgodny z tabelą czasów w `SPEC.md`, 12 punktów w 1 ramce, 13 w 2 |
+| `domain/draft.test.ts` | kontrola zapisanego szkicu |
+| `domain/points.test.ts` | zaokrąglanie położenia, limit 20 km, godziny, usuwanie pól konsoli |
+| `domain/alerts.test.ts` | grupowanie słownika komunikatów |
+
+Testy obejmują cały tor bez głośnika: stan → podpis → dźwięk → dekodowanie → weryfikacja. Odbiór przez powietrze mierzy osobno `docs/bench.md`.
+
+## 11. Narzędzie wiersza poleceń
+
+Do pracy z dźwiękiem bez uruchamiania konsoli:
+
+```
+npm run audio -w @fala/encoder -- wav <plik.wav> <ramka-hex>...   # zapis jednego przebiegu do pliku WAV
+npm run audio -w @fala/encoder -- play <ramka-hex>...             # odtwarzanie w pętli (tylko macOS)
+npm run audio -w @fala/encoder -- decode <plik.wav>               # odczyt ramek z nagrania
+```
+
+## 12. Komunikaty błędów
+
+Przy odmowie proces główny zwraca do okna `{ ok: false, reason }`, a konsola pokazuje `reason` operatorowi:
+
+| Komunikat | Przyczyna | Co zrobić |
 |---|---|---|
-| `twice` | `DEFAULT_REPEATS` = 2 | brak; zmiana stanu w trakcie nadawania nie wchodzi na antenę |
-| `loop` | ∞ | `prepareBroadcast` 2 s po ostatniej zmianie stanu i co 60 s (re-sign < 15 min ważności) |
+| „Brak pliku klucza” | nie ma pliku z `FALA_KEY_FILE` ani `keys/demo.key.enc` | uruchomić `keygen` albo ustawić ścieżkę |
+| „Złe hasło albo uszkodzony plik klucza” | nie udało się odszyfrować klucza | podać poprawne hasło |
+| „To publiczny klucz testowy ze SPEC” | odblokowano klucz testowy | użyć klucza z `keygen` |
+| „Klucz jest zablokowany” | próba nadania bez odblokowania | odblokować klucz |
+| „Zapisany licznik wiadomości jest uszkodzony” | plik `issue-key0.json` ma złą zawartość | naprawić albo świadomie usunąć plik |
+| „Zegar komputera jest N min za…” | zegar cofnięty o ponad 300 s | poprawić zegar |
+| „Stanu rejonu nie da się zakodować” | np. stan nie mieści się w 15 ramkach | usunąć część punktów lub komunikatów |
+| „Nie da się zapisać licznika” | błąd zapisu na dysku | sprawdzić uprawnienia i wolne miejsce |
 
-- Między przebiegami jest 0,1 s ciszy (jak między ramkami, SPEC „Nadawanie”).
-- Nowa wiadomość czeka na koniec bieżącego przebiegu, więc ramki dwóch wiadomości się nie mieszają.
-- Zablokowanie klucza zatrzymuje odtwarzanie.
+## 13. Ograniczenia
 
-### Czas nadania (`renderer/src/domain/airtime.ts`)
+- **Jeden rejon i jeden klucz.** Licznik wiadomości jest lokalny, więc jednym kluczem może podpisywać tylko jedna konsola.
+- **Strefy** (np. obszar zalewowy) protokół już obsługuje, ale konsola jeszcze ich nie rysuje.
+- **Historia nadań** nie jest zaimplementowana.
+- **Brak instalatora.** Konsolę uruchamia się z repozytorium.
+- **Kanał jednokierunkowy.** Konsola nie wie, czy ktoś odebrał komunikat.
 
-`seconds = 0,9 · ramki + 0,033 · bajty_w_eterze + 0,1 · (ramki − 1)`
+## 14. Słowniczek
 
-Stałe pochodzą z pomiaru ggwave, a nie z protokołu. Bench (`docs/bench.md`) dał 368 B w 15,3 s, czyli zgodnie ze wzorem, i 164 bit/s netto. Przykłady na jeden przebieg: 3 punkty to 79 B i 1 ramka (3,6 s), 20 punktów to 181 B i 2 ramki (8,1 s).
-
-`DEFAULT_REPEATS = 2` wynika z założenia SPEC o ok. 6% strat na ramkę, przy którym dwie pętle dają ≥ 99% odbioru. Zmierzone straty: 0% w ciszy z 1 m, 42,5% przy mowie tuż przy mikrofonie.
-
-### Stan w rendererze
-
-- `ConsoleDraft` jest w `localStorage['fala.v3.draft']`.
-- `parseDraft` (`domain/draft.ts`) sanityzuje go przy starcie. Usuwa nieznane kody alertów i duplikaty, przycina do `MAX_ALERTS`, odrzuca niepoprawne punkty i ucina listę punktów tam, gdzie stan przestaje mieścić się w 15 ramkach (`fitsOnAir`). Bez tego `encodeState` rzuciłby wyjątek w czasie renderu.
-- Rejon jest stały: `DEMO_CENTER` = (52.2297, 21.0122) po `quantizeCenter`. Promienie alertów to `ALERT_RADII` (R = 0, 13, 25, 50, 127), a zasięg mapy `MAP_BBOX` (`domain/region.ts`).
-- Słownik alertów (`domain/alerts.ts`) jest kopią tabeli ze SPEC. Docelowo powinien trafić do `packages/protocol`.
-- Punkty (`domain/points.ts`):
-  - położenie kwantowane do 10 m, ±20 km od środka
-  - godziny tylko pełne i połówki; kwadranse są odrzucane, a nie zaokrąglane
-  - pola tylko dla konsoli (np. nazwa) `toRegionState` usuwa przed wysłaniem do main, więc nie trafiają do eteru
-
-### Mapa (`main/mapFiles.ts`)
-
-- PMTiles (Protomaps, OSM) z `resources/map` (w buildzie z `process.resourcesPath/map`).
-- Serwuje je uprzywilejowany schemat `fala://`:
-  - obsługuje `Range`: 206, sufiks `bytes=-N`, 416 poza zakresem
-  - ścieżkę wychodzącą poza katalog odrzuca z 403
-- Bbox jest ten sam co w `tools/map/fetch-map.mjs`.
-
-### Okno (`main/index.ts`)
-
-- `contextIsolation: true`, `sandbox: true`.
-- `will-navigate` jest blokowane. `window.open` jest zawsze odrzucane, a adresy `https:` otwiera przeglądarka systemowa.
-- CSP jest ustawione w `renderer/index.html`.
-
-## Testy
-
-```
-npm test -w @fala/encoder   # vitest
-npm run typecheck           # wszystkie paczki
-```
-
-| Plik | Co sprawdza |
+| Pojęcie | Znaczenie |
 |---|---|
-| `main/signer.test.ts` | podpis weryfikowalny kluczem demo, złe hasło, brak pliku, licznik po restarcie, zegar cofnięty > 300 s, równoległe podpisy, uszkodzony licznik, odrzucenie `TEST_KEY`, `lock` |
-| `main/issue.test.ts` | start od ID 0, zawinięcie u16, `issuedAt` się nie cofa, granica dokładnie 300 s, `parseIssueRecord` |
-| `main/broadcast.test.ts` | dźwięk dekoduje się do ramek, które przechodzą `verify`; brak ponownego podpisu tego samego stanu; ponowny podpis < 15 min ważności; równoległe `prepare`; `forget` |
-| `audio/audio.test.ts` | wektor 3: ramki → WAV → ramki bit w bit; pętla słyszalna w każdym przebiegu; czas zgodny ze wzorem SPEC; odrzucenie ramek > 140 B |
-| `domain/airtime.test.ts` | `estimate` zgodny z tabelą czasów w SPEC; 12 punktów w 1 ramce, 13 w 2 |
-| `domain/draft.test.ts` | sanityzacja szkicu, ucięcie przed przekroczeniem 15 ramek |
-| `domain/points.test.ts` | kwantyzacja 10 m, limit 20 km, godziny, `toRegionState` bez pól konsoli |
-| `domain/alerts.test.ts` | grupowanie słownika |
-
-Testy nie dotykają głośnika. Pomiar w powietrzu jest w `docs/bench.md` (BHL-90).
-
-## CLI (`audio/cli.ts`)
-
-```
-npm run audio -w @fala/encoder -- wav <out.wav> <ramka-hex>...   # jeden przebieg do WAV
-npm run audio -w @fala/encoder -- play <ramka-hex>...            # pętla na głośniku przez afplay (tylko macOS)
-npm run audio -w @fala/encoder -- decode <in.wav>                # ramki odczytane z nagrania (hex)
-```
-
-## Błędy zwracane przez main
-
-| `reason` | Przyczyna |
-|---|---|
-| `Brak pliku klucza: …` | brak `FALA_KEY_FILE` / `keys/demo.key.enc` |
-| `Złe hasło albo uszkodzony plik klucza…` | `decryptSecretKey` rzucił wyjątek |
-| `To publiczny klucz testowy ze SPEC…` | odblokowano `TEST_KEY` |
-| `Klucz jest zablokowany…` | `sign` bez `unlock` |
-| `Zapisany licznik wiadomości jest uszkodzony…` | `issue-key0.json` nie przechodzi `parseIssueRecord` |
-| `Zegar komputera jest N min za…` | cofnięcie zegara > 300 s względem ostatniego `issuedAt` |
-| `Stanu rejonu nie da się zakodować…` | `buildBroadcast` rzucił wyjątek (np. > 15 ramek) |
-| `Nie da się zapisać licznika…` | błąd zapisu w `userData` |
-
-## Ograniczenia
-
-- Jeden rejon (`DEMO_CENTER`) i jeden klucz (`keyId = 0`). Jeden klucz może podpisywać tylko w jednej konsoli, bo licznik jest lokalny.
-- Strefy (`zones`) są w protokole, ale UI ich nie rysuje.
-- Ekran Historia jest pusty. Nie ma instalatora: jest `build`, ale nie ma paczkowania.
-- Kanał jest jednokierunkowy, nie ma potwierdzeń odbioru.
+| Electron | framework do aplikacji desktopowych z technologii webowych (HTML, JS, React) |
+| Proces główny (main) | część aplikacji z dostępem do dysku i systemu; w konsoli trzyma klucz i podpisuje |
+| Renderer | okno aplikacji, czyli interfejs React; bez dostępu do dysku i klucza |
+| Preload | skrypt, który udostępnia oknu wybrane funkcje procesu głównego |
+| IPC | komunikacja między procesami: okno wysyła żądanie, proces główny odpowiada |
+| ggwave | biblioteka zamieniająca bajty na dźwięk i z powrotem |
+| Ramka | fragment wiadomości nadawany jednym sygnałem, do 140 B |
+| Przebieg | jednokrotne odtworzenie wszystkich ramek wiadomości |
+| Stan rejonu | komplet tego, co obowiązuje w rejonie: komunikaty, zasięg, tryb ćwiczeń, punkty |
+| Stopka | 53 bajty na końcu wiadomości: ID klucza, czas wydania, ważność, podpis BLS12-381 |
+| Numer wiadomości | kolejny 16-bitowy numer, po którym telefon rozpoznaje powtórki |
+| Ważność | czas, przez jaki telefon uznaje wiadomość za aktualną (w konsoli 60 min) |
+| PMTiles | format mapy offline zapisanej w jednym pliku |
+| WebAudio | interfejs przeglądarki do odtwarzania dźwięku |
