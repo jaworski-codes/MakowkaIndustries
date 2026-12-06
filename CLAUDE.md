@@ -86,6 +86,7 @@ Fala nie ma backendu ani serwera. Tor wygląda tak: encoder na laptopie → dźw
 packages/protocol/   # ramki, podpis i weryfikacja, słownik, kodek punktów; zero zależności od Node, RN i audio
   SPEC.md            # kontrakt: format ramki + wektory testowe
   THREATS.md         # model zagrożeń
+packages/tokens/     # design tokeny (kolory, typografia, ikony) dla encodera i decodera; bez logiki protokołu
 apps/encoder/        # Node + TS, CLI (później GUI w React): komunikat → ramka → ggwave → głośnik albo WAV
 apps/decoder/        # Expo / React Native (iOS, dev build): mikrofon → natywny moduł ggwave → bajty → protocol → UI
   modules/ggwave/    # moduł Expo w Swifcie: TYLKO audio ↔ bajty, zero logiki protokołu
