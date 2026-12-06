@@ -10,7 +10,9 @@
       "supportsTablet": false,
       "bundleIdentifier": "pl.bhl.fala.decoder",
       "infoPlist": {
-        "NSMicrophoneUsageDescription": "Fala słucha przez mikrofon komunikatów nadawanych dźwiękiem, także bez internetu."
+        "NSMicrophoneUsageDescription": "Fala słucha przez mikrofon komunikatów nadawanych dźwiękiem, także bez internetu.",
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
       }
     },
     "android": {

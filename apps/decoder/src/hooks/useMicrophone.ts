@@ -14,6 +14,8 @@ export type Microphone = {
 };
 
 const silenceDb = -60;
+// Debug only: writes every listening session to Documents/fala-*.wav (~5.8 MB/min) and never deletes them.
+const recordAudio = false;
 const loudDb = -10;
 
 export function useMicrophone(): Microphone {
@@ -37,9 +39,12 @@ export function useMicrophone(): Microphone {
         setStatus('denied');
         return;
       }
-      await Mic.start();
+      await Mic.start(recordAudio);
       setStatus('listening');
-    })().catch(() => setStatus('error'));
+    })().catch((error: unknown) => {
+      console.warn('Microphone failed to start', error);
+      setStatus('error');
+    });
   }, []);
 
   const stop = useCallback(() => {

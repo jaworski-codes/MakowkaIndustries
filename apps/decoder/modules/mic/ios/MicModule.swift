@@ -9,11 +9,12 @@ final class MicUnavailableException: Exception {
 
 public class MicModule: Module {
   private var engine: AVAudioEngine?
+  private var decoder: FrameDecoder?
 
   public func definition() -> ModuleDefinition {
     Name("Mic")
 
-    Events("onLevel")
+    Events("onLevel", "onFrame", "onUndecoded")
 
     AsyncFunction("requestPermission") { (promise: Promise) in
       if #available(iOS 17.0, *) {
@@ -23,8 +24,8 @@ public class MicModule: Module {
       }
     }
 
-    AsyncFunction("start") {
-      try self.start()
+    AsyncFunction("start") { (record: Bool) in
+      try self.start(record: record)
     }.runOnQueue(.main)
 
     Function("stop") {
@@ -38,7 +39,7 @@ public class MicModule: Module {
 
   // Plain playAndRecord/default session: expo-audio's record/measurement setup left the iPhone mic
   // silent system-wide on iOS 27 until a phone call reset the audio route.
-  private func start() throws {
+  private func start(record: Bool) throws {
     if engine != nil { return }
 
     let session = AVAudioSession.sharedInstance()
@@ -53,18 +54,39 @@ public class MicModule: Module {
       throw MicUnavailableException()
     }
 
+    guard
+      let decoder = FrameDecoder(
+        input: format, recordTo: record ? Self.recordingURL() : nil,
+        onFrame: { [weak self] bytes in self?.sendEvent("onFrame", ["bytes": bytes.map { Int($0) }]) },
+        onUndecoded: { [weak self] in self?.sendEvent("onUndecoded", [:]) })
+    else {
+      try? session.setActive(false, options: .notifyOthersOnDeactivation)
+      throw MicUnavailableException()
+    }
+
     input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
       self?.emitLevel(buffer)
+      decoder.process(buffer)
     }
 
     do {
       try engine.start()
     } catch {
       input.removeTap(onBus: 0)
+      decoder.close()
       try? session.setActive(false, options: .notifyOthersOnDeactivation)
       throw error
     }
     self.engine = engine
+    self.decoder = decoder
+  }
+
+  // Documents is visible in Finder (UIFileSharingEnabled), so recordings can be decoded on a laptop.
+  private static func recordingURL() -> URL? {
+    let formatter = DateFormatter()
+    formatter.dateFormat = "yyyyMMdd-HHmmss"
+    let name = "fala-\(formatter.string(from: Date())).wav"
+    return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent(name)
   }
 
   private func stop() {
@@ -72,6 +94,8 @@ public class MicModule: Module {
     engine.inputNode.removeTap(onBus: 0)
     engine.stop()
     self.engine = nil
+    decoder?.close()
+    decoder = nil
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
   }
 
