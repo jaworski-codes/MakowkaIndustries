@@ -245,9 +245,7 @@ Przy odmowie proces główny zwraca do okna `{ ok: false, reason }`, a konsola p
 
 - **Jeden rejon i jeden klucz.** Licznik wiadomości jest lokalny, więc jednym kluczem może podpisywać tylko jedna konsola.
 - **Strefy** (np. obszar zalewowy) protokół już obsługuje, ale konsola jeszcze ich nie rysuje.
-- **Historia nadań** nie jest zaimplementowana.
 - **Brak instalatora.** Konsolę uruchamia się z repozytorium.
-- **Kanał jednokierunkowy.** Konsola nie wie, czy ktoś odebrał komunikat.
 
 W przyszłości planujemy dodać:
 
