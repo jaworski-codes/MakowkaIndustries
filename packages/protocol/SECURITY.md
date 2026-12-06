@@ -193,12 +193,3 @@ Reguła jest w SPEC, „Odbiór” krok 4 (PR #15). Porównanie ze znacznikiem j
 - **Walidacja wejścia `sign()`:** pola spoza zakresu są odrzucane, a nie obcinane.
 
 Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
-
-## 11. Czego zabezpieczenie nie robi
-
-- **Wyciek klucza prywatnego:** kto ma klucz, ten podpisze wszystko. Obrona to szyfrowanie pliku i odwołania (poza MVP).
-- **Zagłuszanie:** fizyki nie obejdziemy. Komunikat po prostu nie dotrze, ale też nie da fałszywego komunikatu. Ten sam skutek ma wstrzykiwanie śmieciowych ramek do składania (T14).
-- **Zdjęcie alertu starszym stanem (T13):** to jedyny atak bez wycieku klucza i bez błędu nadawcy, który daje więcej niż brak odbioru, czyli zweryfikowany, ale nieaktualny stan. Ograniczamy go do telefonów, które nie słyszały nowszej wiadomości, i do czasu ważności (rozdział 8).
-- **Zalewanie (T15):** dużo fałszywych ramek albo podróbek. Ogranicza je przepustowość modemu (mniej niż 1 weryfikacja BLS na sekundę) i limit 64 buforów składania, więc zalew najwyżej opóźnia odbiór do kolejnego powtórzenia.
-- **Poufność:** komunikaty są publiczne z natury, więc nic nie szyfrujemy. Gwarantujemy autentyczność, nie tajność.
-- **Zły zegar telefonu (ponad ±5 min):** prawdziwy komunikat dostanie `invalid` albo `expired`. To błąd w bezpieczną stronę, bo nie pokaże podróbki, ale też nie pokaże treści, najwyżej informację „odebrano niezweryfikowany komunikat”.
