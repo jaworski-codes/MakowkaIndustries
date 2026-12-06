@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useT } from '../../i18n';
 import { colors, fontSizes, radii, severityColors } from '../../theme/tokens';
 
 export function DrillTag() {
+  const { drill } = useT();
   return (
-    <View style={styles.tag} accessibilityLabel="Ćwiczenia, to nie jest prawdziwy komunikat">
-      <Text style={styles.label}>ĆWICZENIA</Text>
+    <View style={styles.tag} accessibilityLabel={drill.hint}>
+      <Text style={styles.label}>{drill.label}</Text>
     </View>
   );
 }

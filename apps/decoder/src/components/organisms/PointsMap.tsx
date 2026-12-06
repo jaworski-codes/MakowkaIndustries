@@ -1,9 +1,10 @@
 import { ReactNode, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Camera, GeoJSONSource, Layer, Map, UserLocation, ViewAnnotation } from '@maplibre/maplibre-react-native';
-import { MapPoint, mapCenter, pointKindLabels } from '../../data/points';
+import { MapPoint, mapCenter } from '../../data/points';
 import { useMapTilesUrl } from '../../hooks/useMapTilesUrl';
 import { useUserPosition } from '../../hooks/useUserPosition';
+import { useT } from '../../i18n';
 import { buildMapStyle } from '../../theme/mapStyle';
 import { colors, pointStyles } from '../../theme/tokens';
 import { distanceMeters, formatWalkingDistance } from '../../utils/distance';
@@ -17,6 +18,7 @@ type Props = {
 };
 
 export function PointsMap({ points, overlay }: Props) {
+  const t = useT();
   const tiles = useMapTilesUrl();
   const position = useUserPosition();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -46,10 +48,10 @@ export function PointsMap({ points, overlay }: Props) {
 
   const selected = points.find((point) => point.id === selectedId) ?? null;
   const distance =
-    selected && position.lngLat ? formatWalkingDistance(distanceMeters(position.lngLat, selected.lngLat)) : null;
+    selected && position.lngLat ? formatWalkingDistance(distanceMeters(position.lngLat, selected.lngLat), t) : null;
 
   if (tiles.status === 'error') {
-    return <EmptyState title="Brak mapy" description="Nie udało się wczytać mapy zapisanej w aplikacji." />;
+    return <EmptyState title={t.map.errorTitle} description={t.map.errorDescription} />;
   }
   if (!mapStyle) {
     return <View style={styles.fill} />;
@@ -81,7 +83,7 @@ export function PointsMap({ points, overlay }: Props) {
             anchor="bottom"
             onPress={() => select(point.id)}
           >
-            <View pointerEvents="none" accessibilityLabel={pointKindLabels[point.kind]}>
+            <View pointerEvents="none" accessibilityLabel={t.pointKinds[point.kind]}>
               <PointPin {...pointStyles[point.kind]} selected={point.id === selectedId} />
             </View>
           </ViewAnnotation>

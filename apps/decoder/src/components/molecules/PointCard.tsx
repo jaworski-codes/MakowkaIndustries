@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { MapPoint, formatHours, pointKindLabels, pointStatusLabels } from '../../data/points';
+import { MapPoint, formatHours } from '../../data/points';
+import { useT } from '../../i18n';
 import { colors, fontSizes, pointStyles, radii, spacing } from '../../theme/tokens';
 import { Button } from '../atoms/Button';
 import { Icon } from '../atoms/Icon';
@@ -12,7 +13,8 @@ type Props = {
 };
 
 export function PointCard({ point, distance, onNavigate }: Props) {
-  const hours = formatHours(point.hours);
+  const t = useT();
+  const hours = formatHours(point.hours, t);
   const { color, icon } = pointStyles[point.kind];
   return (
     <View style={styles.card} accessibilityRole="summary">
@@ -21,25 +23,25 @@ export function PointCard({ point, distance, onNavigate }: Props) {
           <Icon name={icon} size={26} color={colors.background} />
         </View>
         <View style={styles.titleText}>
-          <Text style={styles.title}>{pointKindLabels[point.kind]}</Text>
+          <Text style={styles.title}>{t.pointKinds[point.kind]}</Text>
         </View>
       </View>
 
       <View style={styles.details}>
-        <Row label="Status">
-          <Text style={styles.valueStrong}>{pointStatusLabels[point.status]}</Text>
+        <Row label={t.point.status}>
+          <Text style={styles.valueStrong}>{t.pointStatuses[point.status]}</Text>
           {hours && <Text style={styles.value}>, {hours}</Text>}
         </Row>
-        <Row label="Odległość">
-          <Text style={distance ? styles.value : styles.valueMuted}>{distance ?? 'brak pozycji GPS'}</Text>
+        <Row label={t.point.distance}>
+          <Text style={distance ? styles.value : styles.valueMuted}>{distance ?? t.point.noGps}</Text>
         </Row>
-        <Row label="Nadawca">
+        <Row label={t.point.sender}>
           <Text style={styles.value}>{point.sender}</Text>
         </Row>
       </View>
 
       <View style={styles.actions}>
-        <Button label="Prowadź" onPress={onNavigate} />
+        <Button label={t.point.navigate} onPress={onNavigate} />
       </View>
     </View>
   );

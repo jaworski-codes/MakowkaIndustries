@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useT } from '../../i18n';
 import { colors, fontSizes, radii, spacing } from '../../theme/tokens';
 
 type Props = {
@@ -7,16 +8,17 @@ type Props = {
 };
 
 export function UnverifiedNotice({ receivedAt, onDismiss }: Props) {
+  const t = useT();
   return (
     <View style={styles.card}>
       <View style={styles.text}>
-        <Text style={styles.title}>Odebrano niezweryfikowany komunikat</Text>
+        <Text style={styles.title}>{t.unverified.title}</Text>
         <Text style={styles.description}>
-          {receivedAt} · Nie udało się potwierdzić nadawcy. Treść nie jest pokazywana.
+          {receivedAt} · {t.unverified.description}
         </Text>
       </View>
       <Pressable accessibilityRole="button" onPress={onDismiss} hitSlop={12} style={styles.dismiss}>
-        <Text style={styles.dismissLabel}>Ukryj</Text>
+        <Text style={styles.dismissLabel}>{t.unverified.hide}</Text>
       </Pressable>
     </View>
   );

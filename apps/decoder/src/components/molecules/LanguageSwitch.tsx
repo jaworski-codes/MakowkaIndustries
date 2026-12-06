@@ -1,8 +1,7 @@
 import { StyleSheet, View } from 'react-native';
+import { Language, useT } from '../../i18n';
 import { colors, radii } from '../../theme/tokens';
 import { SegmentButton } from '../atoms/SegmentButton';
-
-export type Language = 'pl' | 'uk' | 'en';
 
 const languages: { value: Language; label: string; name: string }[] = [
   { value: 'pl', label: 'PL', name: 'Polski' },
@@ -16,8 +15,9 @@ type Props = {
 };
 
 export function LanguageSwitch({ value, onChange }: Props) {
+  const t = useT();
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel="Język komunikatów" style={styles.group}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={t.header.languageSwitch} style={styles.group}>
       {languages.map((language) => (
         <SegmentButton
           key={language.value}

@@ -1,5 +1,6 @@
 import { ScrollView, StyleSheet, Text } from 'react-native';
 import type { HistoryEntry } from '../../hooks/useRegionStates';
+import { useT } from '../../i18n';
 import { colors, fontSizes, spacing } from '../../theme/tokens';
 import { EmptyState } from '../molecules/EmptyState';
 import { HistoryItem } from '../molecules/HistoryItem';
@@ -9,12 +10,13 @@ type Props = {
 };
 
 export function HistoryScreen({ history }: Props) {
+  const t = useT();
   if (history.length === 0) {
-    return <EmptyState title="Historia" description="Tu pojawią się zakończone alerty i wygasłe stany rejonów." />;
+    return <EmptyState title={t.tabs.history} description={t.history.emptyDescription} />;
   }
   return (
     <ScrollView contentContainerStyle={styles.list}>
-      <Text style={styles.heading}>Zakończone</Text>
+      <Text style={styles.heading}>{t.history.heading}</Text>
       {history.map((entry) => (
         <HistoryItem key={entry.id} entry={entry} />
       ))}

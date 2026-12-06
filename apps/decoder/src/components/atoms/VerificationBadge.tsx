@@ -1,10 +1,12 @@
 import { StyleSheet, Text, View } from 'react-native';
+import { useT } from '../../i18n';
 import { colors, fontSizes, radii, severityColors } from '../../theme/tokens';
 
 export function VerificationBadge() {
+  const { verified } = useT();
   return (
-    <View style={styles.badge} accessibilityLabel="Podpis nadawcy zweryfikowany">
-      <Text style={styles.label}>✓ Zweryfikowano</Text>
+    <View style={styles.badge} accessibilityLabel={verified.hint}>
+      <Text style={styles.label}>{verified.label}</Text>
     </View>
   );
 }

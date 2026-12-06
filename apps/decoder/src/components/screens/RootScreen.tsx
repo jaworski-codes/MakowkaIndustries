@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import { useLanguage } from '../../i18n';
 import { useRegionStates } from '../../hooks/useRegionStates';
 import { formatTime } from '../../utils/time';
 import { AppHeader } from '../molecules/AppHeader';
-import { Language } from '../molecules/LanguageSwitch';
 import { TabBar } from '../molecules/TabBar';
 import { ScreenLayout } from '../templates/ScreenLayout';
 import { HistoryScreen } from './HistoryScreen';
@@ -11,15 +11,12 @@ import { MessagesScreen } from './MessagesScreen';
 
 type Tab = 'map' | 'messages' | 'history';
 
-const tabs: { value: Tab; label: string }[] = [
-  { value: 'map', label: 'Mapa' },
-  { value: 'messages', label: 'Komunikaty' },
-  { value: 'history', label: 'Historia' },
-];
+const tabValues: Tab[] = ['map', 'messages', 'history'];
 
 export function RootScreen() {
   const [tab, setTab] = useState<Tab>('map');
-  const [language, setLanguage] = useState<Language>('pl');
+  const { language, setLanguage, t } = useLanguage();
+  const tabs = tabValues.map((value) => ({ value, label: t.tabs[value] }));
   const { regions, history, receivedAt, unverifiedAt, dismissUnverified, onFrame } = useRegionStates();
 
   return (
