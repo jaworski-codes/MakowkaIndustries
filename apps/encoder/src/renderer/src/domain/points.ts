@@ -23,6 +23,10 @@ export const typeOf = (kind: PointKind): number => POINT_KINDS.indexOf(kind) + 1
 export type ConsolePoint = Point & { id: string; label: string };
 export type ConsoleDraft = Omit<RegionState, 'points'> & { points: ConsolePoint[] };
 
+export function toRegionState(draft: ConsoleDraft): RegionState {
+  return { ...draft, points: draft.points.map(({ type, dx, dy, status, hours }) => ({ type, dx, dy, status, hours })) };
+}
+
 export const POINT_STATUSES: Record<PointStatus, { label: string; hint: string }> = {
   open: { label: 'Czynny', hint: 'Działa normalnie.' },
   limited: { label: 'Ograniczony', hint: 'Działa, ale z kolejką, limitem albo krócej.' },

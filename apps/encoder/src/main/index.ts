@@ -2,6 +2,7 @@ import { app, BrowserWindow, protocol, shell } from 'electron';
 import { join } from 'node:path';
 import { colors } from '@fala/tokens';
 import { MAP_SCHEME, serveMapFile } from './mapFiles';
+import { registerSigning } from './signing';
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -46,6 +47,7 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   protocol.handle(MAP_SCHEME, serveMapFile);
+  registerSigning();
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
