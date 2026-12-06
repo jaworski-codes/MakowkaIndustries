@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RegionState } from '@fala/protocol';
 import { DEFAULT_REPEATS } from '../domain/airtime';
+import type { ValidMinutes } from '../domain/validity';
 
 type OnAir = Extract<Awaited<ReturnType<Window['fala']['prepareBroadcast']>>, { ok: true }>['onAir'];
 export type BroadcastMode = 'twice' | 'loop';
 
 /** SPEC "Nadawanie": the same 0.1 s of silence between two passes as between frames. */
 const PASS_GAP_S = 0.1;
-/** How often main is asked whether the message on air needs signing again (it does with <15 min of validity left). */
+/** How often main is asked whether the message on air needs signing again (near the end of its validity). */
 const CHECK_EVERY_MS = 60_000;
 /** Wait for the operator to stop editing, so every keystroke does not use up a message ID. */
 const EDIT_SETTLE_MS = 2_000;
@@ -54,7 +55,7 @@ function createPlayer(passes: number, onDone: () => void) {
   };
 }
 
-export function useBroadcast(state: RegionState, unlocked: boolean) {
+export function useBroadcast(state: RegionState, unlocked: boolean, validMinutes: ValidMinutes) {
   const [onAir, setOnAir] = useState<OnAir | null>(null);
   const [mode, setMode] = useState<BroadcastMode | null>(null);
   const [last, setLast] = useState<OnAir | null>(null);
@@ -63,6 +64,8 @@ export function useBroadcast(state: RegionState, unlocked: boolean) {
   const player = useRef<ReturnType<typeof createPlayer> | null>(null);
   const latest = useRef(state);
   latest.current = state;
+  const validity = useRef(validMinutes);
+  validity.current = validMinutes;
   const playing = useRef<number | null>(null);
 
   const stop = useCallback(() => {
@@ -77,7 +80,7 @@ export function useBroadcast(state: RegionState, unlocked: boolean) {
   const refresh = useCallback(async () => {
     const own = player.current;
     if (!own) return;
-    const r = await window.fala.prepareBroadcast(latest.current).catch(() => ({
+    const r = await window.fala.prepareBroadcast(latest.current, validity.current).catch(() => ({
       ok: false as const,
       reason: 'Proces główny nie odpowiada. Uruchom konsolę ponownie.',
     }));

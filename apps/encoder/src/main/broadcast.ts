@@ -1,5 +1,5 @@
 import type { RegionState } from '@fala/protocol';
-import type { SignResult } from './signer';
+import { DEFAULT_VALID_MINUTES, type SignResult, type ValidMinutes } from './signer';
 
 /** BHL-88: sign again when less than this is left of the validity window. */
 export const RESIGN_BEFORE_S = 15 * 60;
@@ -16,7 +16,7 @@ export type OnAir = {
 export type PrepareResult = { ok: true; onAir: OnAir; samples: Float32Array } | { ok: false; reason: string };
 
 type Options = {
-  sign: (state: RegionState) => Promise<SignResult>;
+  sign: (state: RegionState, validMinutes: ValidMinutes) => Promise<SignResult>;
   toSamples: (frames: readonly Uint8Array[]) => Promise<Float32Array>;
   now?: () => number;
 };
@@ -25,13 +25,14 @@ type Options = {
 export function createBroadcaster({ sign, toSamples, now = () => Date.now() / 1000 }: Options) {
   let current: { key: string; onAir: OnAir; samples: Float32Array } | null = null;
 
-  async function prepare(state: RegionState): Promise<PrepareResult> {
+  async function prepare(state: RegionState, validMinutes: ValidMinutes = DEFAULT_VALID_MINUTES): Promise<PrepareResult> {
+    // SPEC "Nadawanie": the validity is not in the key, so a new one waits for the next sign.
     const key = JSON.stringify(state);
     if (current && current.key === key && current.onAir.validUntil - now() >= RESIGN_BEFORE_S) {
       return { ok: true, onAir: current.onAir, samples: current.samples };
     }
     current = null;
-    const r = await sign(state);
+    const r = await sign(state, validMinutes);
     if (!r.ok) return r;
     let samples: Float32Array;
     try {

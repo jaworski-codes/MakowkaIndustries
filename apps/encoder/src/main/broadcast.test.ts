@@ -74,6 +74,28 @@ describe('broadcaster', () => {
     expect(r).toMatchObject({ ok: true, onAir: { messageId: 1, issuedAt: Math.floor(clock.now / 60) * 60 } });
   });
 
+  it('a 30-minute message is repeated and signed again 15 minutes before it ends', async () => {
+    const { broadcaster, clock, sign } = await setup();
+    const first = await broadcaster.prepare(STATE, 30);
+    if (!first.ok) throw new Error(first.reason);
+    expect(first.onAir.validUntil).toBe(T + 30 * 60);
+    clock.now = first.onAir.validUntil - RESIGN_BEFORE_S;
+    expect(id(await broadcaster.prepare(STATE, 30))).toBe(0);
+    clock.now = first.onAir.validUntil - RESIGN_BEFORE_S + 1;
+    expect(id(await broadcaster.prepare(STATE, 30))).toBe(1);
+    expect(sign).toHaveBeenCalledTimes(2);
+  });
+
+  it('a new validity alone does not sign a new message; the next sign uses it', async () => {
+    const { broadcaster, clock } = await setup();
+    const first = await broadcaster.prepare(STATE, 60);
+    if (!first.ok) throw new Error(first.reason);
+    expect(id(await broadcaster.prepare(STATE, 30))).toBe(0);
+    clock.now = first.onAir.validUntil - RESIGN_BEFORE_S + 1;
+    const r = await broadcaster.prepare(STATE, 30);
+    expect(r).toMatchObject({ ok: true, onAir: { messageId: 1, validUntil: Math.floor(clock.now / 60) * 60 + 30 * 60 } });
+  });
+
   it('parallel prepares of one state sign it once', async () => {
     const { broadcaster, sign } = await setup();
     const rs = await Promise.all([broadcaster.prepare(STATE), broadcaster.prepare(STATE)]);

@@ -7,5 +7,5 @@ contextBridge.exposeInMainWorld('fala', {
   lockKey: () => ipcRenderer.invoke('key:lock'),
   keyForged: () => ipcRenderer.invoke('key:forged'),
   setKeyForged: (on: boolean) => ipcRenderer.invoke('key:setForged', on),
-  prepareBroadcast: (state: unknown) => ipcRenderer.invoke('broadcast:prepare', state),
+  prepareBroadcast: (state: unknown, validMinutes: number) => ipcRenderer.invoke('broadcast:prepare', state, validMinutes),
 });

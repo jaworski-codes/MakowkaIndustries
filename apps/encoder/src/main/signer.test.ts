@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { Receiver, encryptSecretKey, fromHex, generateKeyPair, quantizeCenter, type RegionState } from '@fala/protocol';
 import { TEST_KEY } from '@fala/protocol/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createSigner } from './signer';
+import { DEFAULT_VALID_MINUTES as CONSOLE_DEFAULT, VALIDITY_OPTIONS } from '../renderer/src/domain/validity';
+import { DEFAULT_VALID_MINUTES, VALIDITY_MINUTES, createSigner } from './signer';
 
 const T = 1_796_558_400;
 const PASSWORD = 'correct horse battery';
@@ -147,6 +148,29 @@ describe('signer', () => {
     await signer.setForged(true);
     await signer.unlock(PASSWORD);
     expect(signer.isForged()).toBe(false);
+  });
+
+  it.each(VALIDITY_MINUTES)('signs with %i minutes of validity that the phone accepts until it ends', async (minutes) => {
+    const { signer } = setup();
+    await signer.unlock(PASSWORD);
+    const r = await signer.sign(STATE, minutes);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.validUntil).toBe(T + minutes * 60);
+    expect(receive(r.frames, T + minutes * 60 - 60)).toMatchObject({ kind: 'state' });
+    // SPEC "Odbiór" step 5: expired only after validity + 300 s of clock tolerance.
+    expect(receive(r.frames, T + minutes * 60 + 301)).not.toMatchObject({ kind: 'state' });
+  });
+
+  it('refuses a validity outside the list without using up a message ID', async () => {
+    const { signer } = setup();
+    await signer.unlock(PASSWORD);
+    expect(await signer.sign(STATE, 24 * 60 as never)).toMatchObject({ ok: false, reason: expect.stringContaining('ważność') });
+    expect(await signer.sign(STATE)).toMatchObject({ ok: true, messageId: 0 });
+  });
+
+  it('the console offers exactly the validity values and default main uses', () => {
+    expect(VALIDITY_OPTIONS.map((o) => o.minutes)).toEqual([...VALIDITY_MINUTES]);
+    expect(CONSOLE_DEFAULT).toBe(DEFAULT_VALID_MINUTES);
   });
 
   it('lock forgets the key', async () => {

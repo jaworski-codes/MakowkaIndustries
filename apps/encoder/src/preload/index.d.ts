@@ -17,7 +17,7 @@ declare global {
       lockKey: () => Promise<void>;
       keyForged: () => Promise<boolean>;
       setKeyForged: (on: boolean) => Promise<boolean>;
-      prepareBroadcast: (state: RegionState) => Promise<PreparedBroadcast>;
+      prepareBroadcast: (state: RegionState, validMinutes: number) => Promise<PreparedBroadcast>;
     };
   }
 }

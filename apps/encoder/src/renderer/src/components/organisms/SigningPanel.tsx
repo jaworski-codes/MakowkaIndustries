@@ -37,7 +37,7 @@ export function SigningPanel() {
           </div>
           <p className="section-sub">
             „Nadaj {DEFAULT_REPEATS}×” podpisuje stan rejonu i nadaje go {DEFAULT_REPEATS} razy przez głośnik. W pętli konsola nadaje
-            do zatrzymania, a po zmianie stanu albo gdy zostaje mniej niż 15 minut ważności podpisuje nową wiadomość z nowym ID.
+            do zatrzymania, a po zmianie stanu albo tuż przed końcem ważności komunikatów podpisuje nową wiadomość z nowym ID.
           </p>
           <div className="signing-actions">
             {onAir || starting ? (

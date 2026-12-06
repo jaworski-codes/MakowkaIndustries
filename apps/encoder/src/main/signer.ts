@@ -4,7 +4,12 @@ import { TEST_KEY } from '@fala/protocol/testing';
 import { nextIssue, parseIssueRecord, type IssueRecord } from './issue';
 
 export const DEMO_KEY_ID = 0;
-export const DEFAULT_VALID_MINUTES = 60;
+/** BHL-107: the validity the operator may choose. At least 30 min because SPEC re-signs at < 15 min left; at most 1 h (THREATS T13). */
+export const VALIDITY_MINUTES = [30, 60] as const;
+export type ValidMinutes = (typeof VALIDITY_MINUTES)[number];
+export const DEFAULT_VALID_MINUTES: ValidMinutes = 60;
+
+export const isValidMinutes = (v: unknown): v is ValidMinutes => VALIDITY_MINUTES.some((m) => m === v);
 
 export type UnlockResult = { ok: true } | { ok: false; reason: string };
 
@@ -78,7 +83,8 @@ export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000
     }
   }
 
-  async function sign(state: RegionState): Promise<SignResult> {
+  async function sign(state: RegionState, validMinutes: ValidMinutes = DEFAULT_VALID_MINUTES): Promise<SignResult> {
+    if (!isValidMinutes(validMinutes)) return { ok: false, reason: `Niedozwolona ważność: ${String(validMinutes)} min.` };
     if (!secretKey) return { ok: false, reason: 'Klucz jest zablokowany. Bez klucza konsola nie nadaje.' };
     const last = await readIssue();
     if (last === null) {
@@ -97,7 +103,7 @@ export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000
       frames = buildBroadcast(
         state,
         issue.messageId,
-        { keyId: DEMO_KEY_ID, issuedAt: issue.issuedAt, validMinutes: DEFAULT_VALID_MINUTES },
+        { keyId: DEMO_KEY_ID, issuedAt: issue.issuedAt, validMinutes },
         forgedKey ?? secretKey,
       );
     } catch (e) {
@@ -120,7 +126,7 @@ export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000
       ok: true,
       messageId: issue.messageId,
       issuedAt: issue.issuedAt,
-      validUntil: issue.issuedAt + DEFAULT_VALID_MINUTES * 60,
+      validUntil: issue.issuedAt + validMinutes * 60,
       frames,
       clockBehind: issue.clockBehind,
       forged: forgedKey !== null,
