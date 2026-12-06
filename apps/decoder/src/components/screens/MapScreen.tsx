@@ -4,6 +4,7 @@ import type { ReceivedState } from '@fala/protocol';
 import type { FrameListener } from '../../audio/listen';
 import { toMapPoints } from '../../data/points';
 import { spacing } from '../../theme/tokens';
+import { RegionAlerts } from '../molecules/RegionAlerts';
 import { UnverifiedNotice } from '../molecules/UnverifiedNotice';
 import { ListenPanel } from '../organisms/ListenPanel';
 import { PointsMap } from '../organisms/PointsMap';
@@ -24,6 +25,9 @@ export function MapScreen({ regions, unverifiedAt, onDismissUnverified, onFrame 
       overlay={
         <>
           <View style={styles.alerts} pointerEvents="box-none">
+            {regions.map((received) => (
+              <RegionAlerts key={received.regionKey} received={received} />
+            ))}
             {unverifiedAt !== null && <UnverifiedNotice receivedAt={unverifiedAt} onDismiss={onDismissUnverified} />}
           </View>
           <ListenPanel onFrame={onFrame} />
