@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { RegionState } from '@fala/protocol';
+import { DEFAULT_REPEATS } from '../domain/airtime';
 
 type OnAir = Extract<Awaited<ReturnType<Window['fala']['prepareBroadcast']>>, { ok: true }>['onAir'];
+export type BroadcastMode = 'twice' | 'loop';
 
 /** SPEC "Nadawanie": the same 0.1 s of silence between two passes as between frames. */
 const PASS_GAP_S = 0.1;
@@ -11,10 +13,19 @@ const CHECK_EVERY_MS = 60_000;
 const EDIT_SETTLE_MS = 2_000;
 
 // Plays one pass at a time; a new message waits for the current pass to end, so frames of two messages never mix.
-function createLoopPlayer() {
+function createPlayer(passes: number, onDone: () => void) {
   const ctx = new AudioContext();
   let next: AudioBuffer | null = null;
   let source: AudioBufferSourceNode | null = null;
+  let left = passes;
+
+  function close() {
+    next = null;
+    const s = source;
+    source = null;
+    s?.stop();
+    void ctx.close();
+  }
 
   function play(at: number) {
     if (!next) return;
@@ -22,7 +33,11 @@ function createLoopPlayer() {
     s.buffer = next;
     s.connect(ctx.destination);
     s.onended = () => {
-      if (source === s) play(ctx.currentTime + PASS_GAP_S);
+      if (source !== s) return;
+      left -= 1;
+      if (left > 0) return play(ctx.currentTime + PASS_GAP_S);
+      close();
+      onDone();
     };
     s.start(at);
     source = s;
@@ -35,21 +50,17 @@ function createLoopPlayer() {
       next = buffer;
       if (!source) play(ctx.currentTime);
     },
-    stop() {
-      next = null;
-      const s = source;
-      source = null;
-      s?.stop();
-      void ctx.close();
-    },
+    stop: close,
   };
 }
 
 export function useBroadcast(state: RegionState, unlocked: boolean) {
   const [onAir, setOnAir] = useState<OnAir | null>(null);
+  const [mode, setMode] = useState<BroadcastMode | null>(null);
+  const [last, setLast] = useState<OnAir | null>(null);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const player = useRef<ReturnType<typeof createLoopPlayer> | null>(null);
+  const player = useRef<ReturnType<typeof createPlayer> | null>(null);
   const latest = useRef(state);
   latest.current = state;
   const playing = useRef<number | null>(null);
@@ -59,6 +70,8 @@ export function useBroadcast(state: RegionState, unlocked: boolean) {
     player.current = null;
     playing.current = null;
     setOnAir(null);
+    setMode(null);
+    setStarting(false);
   }, []);
 
   const refresh = useCallback(async () => {
@@ -69,6 +82,7 @@ export function useBroadcast(state: RegionState, unlocked: boolean) {
       reason: 'Proces główny nie odpowiada. Uruchom konsolę ponownie.',
     }));
     if (player.current !== own) return;
+    setStarting(false);
     if (!r.ok) {
       setError(r.reason);
       stop();
@@ -80,36 +94,45 @@ export function useBroadcast(state: RegionState, unlocked: boolean) {
       playing.current = r.onAir.messageId;
     }
     setOnAir(r.onAir);
+    setLast(r.onAir);
   }, [stop]);
 
-  const start = useCallback(async () => {
-    if (player.current) return;
-    player.current = createLoopPlayer();
-    setError(null);
-    setStarting(true);
-    await refresh();
-    setStarting(false);
-  }, [refresh]);
+  const start = useCallback(
+    async (m: BroadcastMode) => {
+      if (player.current) return;
+      const own = createPlayer(m === 'loop' ? Infinity : DEFAULT_REPEATS, () => {
+        if (player.current === own) stop();
+      });
+      player.current = own;
+      setMode(m);
+      setError(null);
+      setStarting(true);
+      await refresh();
+    },
+    [refresh, stop],
+  );
 
-  const on = onAir !== null;
+  const looping = onAir !== null && mode === 'loop';
   const stateKey = JSON.stringify(state);
   useEffect(() => {
-    if (!on) return;
+    if (!looping) return;
     const t = setTimeout(() => void refresh(), EDIT_SETTLE_MS);
     return () => clearTimeout(t);
-  }, [on, stateKey, refresh]);
+  }, [looping, stateKey, refresh]);
 
   useEffect(() => {
-    if (!on) return;
+    if (!looping) return;
     const t = setInterval(() => void refresh(), CHECK_EVERY_MS);
     return () => clearInterval(t);
-  }, [on, refresh]);
+  }, [looping, refresh]);
 
   useEffect(() => {
-    if (!unlocked) stop();
+    if (unlocked) return;
+    stop();
+    setLast(null);
   }, [unlocked, stop]);
 
   useEffect(() => stop, [stop]);
 
-  return { onAir, starting, error, start, stop };
+  return { onAir, mode, last, starting, error, start, stop };
 }

@@ -51,7 +51,6 @@ export function MapView(props: Props) {
   latest.current = props;
   const [ready, setReady] = useState(false);
   const [missing, setMissing] = useState(false);
-  const [search, setSearch] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -124,27 +123,6 @@ export function MapView(props: Props) {
     if (props.focus && map) map.flyTo({ center: toLngLat(props.focus), zoom: Math.max(map.getZoom(), 15) });
   }, [props.focus]);
 
-  const runSearch = () => {
-    const map = mapRef.current;
-    const q = search.trim().toLowerCase();
-    if (!map || !q) return;
-    for (const layer of ['roads', 'places', 'pois']) {
-      for (const f of map.querySourceFeatures('protomaps', { sourceLayer: layer })) {
-        if (!String(f.properties['name'] ?? '').toLowerCase().includes(q)) continue;
-        const g = f.geometry;
-        const coord =
-          g.type === 'Point' ? g.coordinates
-          : g.type === 'LineString' || g.type === 'MultiPoint' ? g.coordinates[Math.floor(g.coordinates.length / 2)]
-          : g.type === 'MultiLineString' || g.type === 'Polygon' ? g.coordinates[0]?.[0]
-          : g.type === 'MultiPolygon' ? g.coordinates[0]?.[0]?.[0]
-          : undefined;
-        if (!coord) continue;
-        map.flyTo({ center: coord as [number, number], zoom: 16 });
-        return;
-      }
-    }
-  };
-
   return (
     <div
       className="map-area"
@@ -176,28 +154,15 @@ export function MapView(props: Props) {
           </div>
         </div>
       ) : (
-        <>
-          <label className="map-search">
-            <Icon name="search" size={18} />
-            <span hidden>Szukaj</span>
-            <input
-              type="search"
-              placeholder="Szukaj ulicy albo miejsca"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && runSearch()}
-            />
-          </label>
-          <div className="map-zoom">
-            <button type="button" aria-label="Przybliż" onClick={() => mapRef.current?.zoomIn()}>
-              <Icon name="plus" size={18} />
-            </button>
-            <hr />
-            <button type="button" aria-label="Oddal" onClick={() => mapRef.current?.zoomOut()}>
-              <Icon name="minus" size={18} />
-            </button>
-          </div>
-        </>
+        <div className="map-zoom">
+          <button type="button" aria-label="Przybliż" onClick={() => mapRef.current?.zoomIn()}>
+            <Icon name="plus" size={18} />
+          </button>
+          <hr />
+          <button type="button" aria-label="Oddal" onClick={() => mapRef.current?.zoomOut()}>
+            <Icon name="minus" size={18} />
+          </button>
+        </div>
       )}
       {props.children}
     </div>
