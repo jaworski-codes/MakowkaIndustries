@@ -6,7 +6,7 @@ type TrustedKey = { keyId: number; sender: string; publicKeyHex: string };
 const keys: TrustedKey[] = [
   {
     keyId: 0,
-    sender: 'Klucz demo',
+    sender: 'Centrum Zarządzania Kryzysowego',
     publicKeyHex:
       '92d2775385a8dfd4b9bbe88335a1e8276b0dc044634267ea2e8b13c07d7c5c8f0569e47900c193e07ac4b607d7b0b92d' +
       '085812f8911a0168075a18d0a02cb8cc90436492eaa81384c00bce8eeaba59aaa3f76dc7be806977035e1685a929c8f8',
