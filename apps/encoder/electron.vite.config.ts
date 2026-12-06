@@ -14,5 +14,6 @@ export default defineConfig({
       react(),
       { name: 'csp-dev-only-ws', apply: 'build', transformIndexHtml: (html: string) => html.replace(' ws:', '') },
     ],
+    worker: { format: 'es' },
   },
 });
