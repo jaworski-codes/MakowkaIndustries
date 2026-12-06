@@ -11,7 +11,7 @@ import { PointsMap } from '../organisms/PointsMap';
 
 type Props = {
   regions: ReceivedState[];
-  receivedAt: number | null;
+  alertsChangedAt: number | null;
   unverifiedAt: string | null;
   onDismissUnverified: () => void;
   onFrame: FrameListener;
@@ -20,9 +20,9 @@ type Props = {
 const alertsVisibleMs = 6_000;
 const fadeMs = 300;
 
-export function MapScreen({ regions, receivedAt, unverifiedAt, onDismissUnverified, onFrame }: Props) {
+export function MapScreen({ regions, alertsChangedAt, unverifiedAt, onDismissUnverified, onFrame }: Props) {
   const points = useMemo(() => regions.flatMap(toMapPoints), [regions]);
-  const alertsShown = useAlertsShown(receivedAt);
+  const alertsShown = useAlertsShown(alertsChangedAt);
 
   return (
     <PointsMap
@@ -46,8 +46,8 @@ export function MapScreen({ regions, receivedAt, unverifiedAt, onDismissUnverifi
   );
 }
 
-function useAlertsShown(receivedAt: number | null) {
-  const remainingMs = () => (receivedAt === null ? 0 : receivedAt * 1000 + alertsVisibleMs - Date.now());
+function useAlertsShown(changedAt: number | null) {
+  const remainingMs = () => (changedAt === null ? 0 : changedAt + alertsVisibleMs - Date.now());
   const opacity = useRef(new Animated.Value(remainingMs() > 0 ? 1 : 0)).current;
   const [visible, setVisible] = useState(remainingMs() > 0);
 
@@ -65,7 +65,7 @@ function useAlertsShown(receivedAt: number | null) {
       clearTimeout(timer);
       opacity.stopAnimation();
     };
-  }, [receivedAt]);
+  }, [changedAt]);
 
   return { visible, opacity };
 }
