@@ -1,6 +1,15 @@
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, protocol, shell } from 'electron';
 import { join } from 'node:path';
 import { colors } from '@fala/tokens';
+import { MAP_SCHEME, serveMapFile } from './mapFiles';
+import { registerSigning } from './signing';
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: MAP_SCHEME,
+    privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true },
+  },
+]);
 
 function createWindow(): void {
   const win = new BrowserWindow({
@@ -37,6 +46,8 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
+  protocol.handle(MAP_SCHEME, serveMapFile);
+  registerSigning();
   createWindow();
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

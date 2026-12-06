@@ -1,6 +1,6 @@
 # SECURITY.md: jak Fala zabezpiecza komunikaty i dlaczego tak
 
-Ten dokument tłumaczy działanie zabezpieczenia i uzasadnia każdą decyzję. Gdyby coś się tu nie zgadzało z innymi plikami, wiążący jest układ bajtów i statusów w `SPEC.md`. Lista ataków i testów jest w `THREATS.md`, a kod w `src/auth.ts`.
+Ten dokument tłumaczy działanie zabezpieczenia i uzasadnia każdą decyzję. Gdyby coś się tu nie zgadzało z innymi plikami, wiążący jest układ bajtów i statusów w `SPEC.md`. Lista ataków i testów jest w `THREATS.md`, a kod w `src/auth.ts` (podpis i weryfikacja), `src/receiver.ts` (znacznik stanu, T13), `src/assembler.ts` (limit buforów, T15) i `src/keyfile.ts` (plik klucza).
 
 ## 1. Problem
 
@@ -103,7 +103,7 @@ Zasada: **podpis obejmuje wszystko, co wpływa na znaczenie komunikatu.**
    - zwraca `treść ‖ stopka`.
 3. Silnik tnie wynik na ramki i dodaje nagłówki.
 
-**Wymóg dla nadawcy:** dwa różne komunikaty z tego samego klucza w tej samej minucie muszą mieć różne ID wiadomości (rozdział 8). Losowe 16-bitowe ID spełnia to z prawdopodobieństwem 65535/65536 dla każdej pary.
+**Wymóg dla nadawcy:** dwa różne komunikaty z tego samego klucza w tej samej minucie muszą mieć różne ID wiadomości (rozdział 8). Encoder bierze ID z jednego licznika na klucz, co to spełnia (rozdział 8).
 
 ## 7. Jak odbiorca weryfikuje
 
@@ -185,6 +185,11 @@ Reguła jest w SPEC, „Odbiór” krok 4 (PR #15). Porównanie ze znacznikiem j
   - **T6 nieznany nadawca.**
   - **T7 czas z przyszłości:** z granicą tolerancji.
   - **T8 śmieci z mikrofonu:** nic nie rzuca wyjątku.
+- **Składanie i odbiór w `src/codec.test.ts`:**
+  - **T9 podmiana numerów ramek:** nigdy nie daje fałszywego komunikatu.
+  - **T13 starszy stan:** ignorowany, znacznik przeżywa restart i wygaśnięcie stanu.
+  - **T15 zalewanie:** najwyżej 64 bufory składania, wyrzucany ten, który najdłużej nie dostał ramki.
+- **Plik klucza w `src/keyfile.test.ts`:** zaszyfruj → odszyfruj → `verified`; złe hasło, zmieniony bajt albo zła długość dają błąd; klucz prywatny nie leży w pliku jawnie.
 - **Walidacja wejścia `sign()`:** pola spoza zakresu są odrzucane, a nie obcinane.
 
 Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
@@ -194,6 +199,7 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 - **Wyciek klucza prywatnego:** kto ma klucz, ten podpisze wszystko. Obrona to szyfrowanie pliku i odwołania (poza MVP).
 - **Zagłuszanie:** fizyki nie obejdziemy. Komunikat po prostu nie dotrze, ale też nie da fałszywego komunikatu. Ten sam skutek ma wstrzykiwanie śmieciowych ramek do składania (T14).
 - **Zdjęcie alertu starszym stanem (T13):** to jedyny atak bez wycieku klucza i bez błędu nadawcy, który daje więcej niż brak odbioru, czyli zweryfikowany, ale nieaktualny stan. Ograniczamy go do telefonów, które nie słyszały nowszej wiadomości, i do czasu ważności (rozdział 8).
+- **Zalewanie (T15):** dużo fałszywych ramek albo podróbek. Ogranicza je przepustowość modemu (mniej niż 1 weryfikacja BLS na sekundę) i limit 64 buforów składania, więc zalew najwyżej opóźnia odbiór do kolejnego powtórzenia.
 - **Fałszywa aplikacja z podmienioną listą kluczy:** to poza protokołem, chroni przed tym dystrybucja aplikacji.
 - **Poufność:** komunikaty są publiczne z natury, więc nic nie szyfrujemy. Gwarantujemy autentyczność, nie tajność.
 - **Zły zegar telefonu (ponad ±5 min):** prawdziwy komunikat dostanie `invalid` albo `expired`. To błąd w bezpieczną stronę, bo nie pokaże podróbki, ale też niczego nie pokaże.

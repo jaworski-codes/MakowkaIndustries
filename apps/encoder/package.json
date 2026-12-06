@@ -10,12 +10,16 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "audio": "node src/audio/cli.ts",
+    "map:warsaw": "node ../../tools/map/fetch-map.mjs warsaw",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json"
   },
   "dependencies": {
     "@fala/tokens": "*",
+    "@protomaps/basemaps": "^5.7.2",
     "ggwave": "^0.4.0",
+    "maplibre-gl": "^6.21.0",
+    "pmtiles": "^4.5.0",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
