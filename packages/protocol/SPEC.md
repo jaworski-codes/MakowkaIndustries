@@ -168,7 +168,7 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 ## Odbiór (decoder)
 
 1. Ramkę odrzucamy, gdy: ma < 5 B, wersja ≠ `1`, typ ≠ `1`, nr = `0`, liczba = `0`, nr > liczba, albo ramka inna niż ostatnia ma ≠ 136 B danych.
-2. Bufor składania: klucz `(wersja|typ, ID wiadomości, liczba ramek)`, w nim kawałek dla każdego nr (nowszy zastępuje starszy). Bufory bez nowej ramki przez 5 min usuwamy.
+2. Bufor składania: klucz `(wersja|typ, ID wiadomości, liczba ramek)`, w nim kawałek dla każdego nr (nowszy zastępuje starszy). Bufory bez nowej ramki przez 5 min usuwamy. Buforów jest najwyżej 64: gdy ramka otwiera 65., najpierw usuwamy ten, który najdłużej nie dostał ramki.
 3. Gdy są wszystkie nr `1..liczba`, sklejamy je i wołamy `verify()` (część bezpieczeństwa). Przy `invalid` albo `malformed` czyścimy bufor i czekamy na kolejne powtórzenie.
 4. Po `replayed` nic nie robimy (ten stan już jest). Po `verified` parsujemy treść. Błędna treść (sekcja „Treść typu 1”): wiadomość ignorujemy w całości, znacznik się nie zmienia. Poprawną treść porównujemy przez `(czas wydania, ID wiadomości)` ze **znacznikiem**, czyli najnowszą kiedykolwiek przyjętą wiadomością dla pary `(ID klucza, środek rejonu)`:
    - **nowsza** (późniejszy czas wydania, a przy równym czasie wyższe ID wiadomości) albo brak znacznika: stan zastępuje bieżący, znacznik się przesuwa, alarm według sekcji „Zasięg alertów”;
