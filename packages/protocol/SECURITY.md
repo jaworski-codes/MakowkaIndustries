@@ -22,7 +22,7 @@ ID klucza (1 B) | czas wydania (3 B) | ważność (1 B) | podpis BLS12-381 (48 B
 
 - Nadawca podpisuje kluczem prywatnym: nagłówek (wersja, typ, ID wiadomości), treść i pierwsze 5 B stopki.
 - Telefon ma wbudowaną listę kluczy publicznych zaufanych nadawców i sprawdza podpis, czas i to, czy już widział ten komunikat.
-- Alarm może wywołać **tylko** status `verified` albo `replayed`, i to tylko przy alercie, który na tym telefonie jeszcze nie dzwonił (SPEC, „Zasięg alertów”). Każdy inny wynik jest wyraźnie oznaczony i nigdy nie wygląda jak alarm.
+- Jako prawdziwy komunikat (plakietka „zweryfikowano”) aplikacja pokazuje **tylko** status `verified`. Każdy inny wynik jest wyraźnie oznaczony i nigdy tak nie wygląda. Alarmu (dźwięku, wibracji) nie ma: odbiór startuje po kliknięciu „Słuchaj”, więc użytkownik patrzy w ekran.
 
 ## 3. Wybór schematu podpisu
 
@@ -84,7 +84,7 @@ signed = wersja|typ ‖ ID wiadomości ‖ treść ‖ ID klucza ‖ czas wydani
 Zasada: **podpis obejmuje wszystko, co wpływa na znaczenie komunikatu.**
 
 - **Wersja.** Atakujący nie podmieni wersji, żeby odbiorca zinterpretował te same bajty według innego formatu.
-- **Typ.** Komunikat informacyjny nie zamieni się w alarm.
+- **Typ.** Te same bajty nie zostaną odczytane jako inny rodzaj wiadomości.
 - **ID wiadomości.** Jest częścią klucza do wykrywania powtórek, więc musi być nienaruszalne.
 - **Treść w całości.** W treści jest między innymi rejon, więc komunikatu nie da się przenieść do innego rejonu.
 - **Pola stopki przed podpisem.** Nie da się wydłużyć ważności, zmienić czasu ani podstawić innego ID klucza.
@@ -116,11 +116,11 @@ Silnik składa komplet ramek i woła `verify(header, body, trustedKeys, now, see
 | 3 | podpis | `invalid` | jedyne drogie sprawdzenie; do kroku 4 dochodzą tylko bajty autentyczne |
 | 4 | czas wydania nie jest dalej niż 5 min w przyszłości | `invalid` | patrz niżej |
 | 5 | komunikat nie wygasł (z tolerancją 5 min) | `expired` | czas sprawdzamy dopiero po podpisie, bo niepodpisanemu czasowi nie można ufać |
-| 6 | komunikatu nie ma jeszcze w `seen` | `replayed` | powtórka jest autentyczna, ale nie może wywołać drugiego alarmu dla tego samego alertu |
+| 6 | komunikatu nie ma jeszcze w `seen` | `replayed` | powtórka jest autentyczna, ale nie jest pokazana drugi raz jako nowa |
 
 **`verify()` nigdy nie rzuca wyjątku.** Na wejściu jest wszystko, co usłyszał mikrofon: szum, ucięte ramki, uszkodzone punkty krzywej. Wyjątek wywaliłby nasłuch, a status błędu da się pokazać. Nawet zepsute kodowanie podpisu, które biblioteka zgłasza wyjątkiem, zamieniamy na `invalid`.
 
-**Dlaczego czas z przyszłości to `invalid`, a nie osobny status.** Taki komunikat to albo podróbka przygotowana „na zapas”, albo nadawca ze złym zegarem. W żadnym z tych przypadków nie wolno pokazać alarmu, a osobny status wymagałby osobnego widoku w UI bez zysku w demo (decyzja z BHL-27, przeniesiona tutaj).
+**Dlaczego czas z przyszłości to `invalid`, a nie osobny status.** Taki komunikat to albo podróbka przygotowana „na zapas”, albo nadawca ze złym zegarem. W żadnym z tych przypadków nie wolno pokazać go jako prawdziwego, a osobny status wymagałby osobnego widoku w UI bez zysku w demo (decyzja z BHL-27, przeniesiona tutaj).
 
 **Dlaczego tolerancja 5 min.** Telefon bez sieci liczy czas z własnego zegara, a ten może się rozjechać. Tolerancja na tyle mała, że nie przedłuża sensownie życia komunikatu, i na tyle duża, że zwykły dryf zegara nie odrzuca prawdziwych komunikatów.
 
@@ -128,14 +128,14 @@ Silnik składa komplet ramek i woła `verify(header, body, trustedKeys, now, see
 
 | Status | Znaczenie | Co pokazuje aplikacja |
 |---|---|---|
-| `verified` | podpis poprawny, czas w oknie, pierwszy raz | komunikat jako prawdziwy, alarm dozwolony |
-| `replayed` | jak `verified`, ale już pokazany | alarm tylko dla alertu, który na tym telefonie jeszcze nie dzwonił (np. wjazd w promień) |
-| `expired` | prawdziwy, ale nieaktualny | historia, bez alarmu |
-| `unknown_sender` | podpisany kluczem spoza listy | „niezweryfikowany”, bez alarmu |
-| `invalid` | podróbka, zmiana po drodze albo czas z przyszłości | „niezweryfikowany”, bez alarmu |
+| `verified` | podpis poprawny, czas w oknie, pierwszy raz | komunikat jako prawdziwy, plakietka „zweryfikowano” |
+| `replayed` | jak `verified`, ale już pokazany | nic nowego, komunikat już jest na ekranie |
+| `expired` | prawdziwy, ale nieaktualny | historia |
+| `unknown_sender` | podpisany kluczem spoza listy | „niezweryfikowany” |
+| `invalid` | podróbka, zmiana po drodze albo czas z przyszłości | „niezweryfikowany” |
 | `malformed` | śmieci, zły format | nic albo log |
 
-Reguła z CLAUDE.md: niezweryfikowany komunikat nigdy nie wygląda jak alarm, ani kolorem, ani dźwiękiem, ani wibracją.
+Reguła z CLAUDE.md: niezweryfikowany komunikat nigdy nie wygląda jak zweryfikowany, ani kolorem, ani plakietką.
 
 ## 8. Powtórki (replay)
 
@@ -144,7 +144,7 @@ Ktoś nagrywa prawdziwy komunikat i odtwarza go później. Podpis tego nie wykry
 - **Po upływie ważności:** czas wydania i ważność są podpisane, więc odtworzenie starego nagrania daje `expired`. Stąd ważność w każdym komunikacie zamiast komunikatów „na zawsze”.
 - **W czasie ważności:** telefon pamięta w `seen` klucz `(ID klucza, ID wiadomości, czas wydania)` każdego zweryfikowanego komunikatu. Drugi odbiór daje `replayed`. `verify()` sam usuwa z `seen` wpisy, które już by wygasły, więc pamięć nie rośnie bez końca.
 
-Uczciwie: w czasie ważności powtórka niesie **prawdziwą** treść, którą nadawca rzeczywiście wydał. Szkodą byłoby tylko ponowne wywołanie alarmu, i to blokujemy. Odróżnić powtórkę atakującego od celowej retransmisji nadawcy się nie da i nie jest to potrzebne. Po restarcie aplikacji `seen` jest pusty, ale znacznik najnowszego stanu jest na dysku, więc powtórka tej samej wiadomości nie daje drugiego alarmu (patrz niżej).
+Uczciwie: w czasie ważności powtórka niesie **prawdziwą** treść, którą nadawca rzeczywiście wydał. Szkodą byłoby tylko pokazanie jej drugi raz jako nowej, i to blokujemy. Odróżnić powtórkę atakującego od celowej retransmisji nadawcy się nie da i nie jest to potrzebne. Po restarcie aplikacji `seen` jest pusty, ale znacznik najnowszego stanu jest na dysku, więc powtórka tej samej wiadomości nie jest pokazana drugi raz (patrz niżej).
 
 Klucz w `seen` zawiera czas wydania, żeby ID wiadomości (2 B) mogło się powtarzać w dłuższym okresie. Stąd wymóg: unikalne ID w obrębie klucza i minuty. Po #12 i #15 encoder bierze ID z licznika, co spełnia wymóg, o ile jeden klucz ma jeden licznik.
 
@@ -155,7 +155,7 @@ Od BHL-58 jest jeden typ wiadomości: STAN, czyli cały stan rejonu. Nowsza wiad
 Obrona:
 - Telefon trzyma dla każdej pary `(ID klucza, środek rejonu)` znacznik najnowszego `(czas wydania, ID wiadomości)` i ignoruje wszystko starsze.
 - Znacznik zostaje **po wygaśnięciu stanu**. Inaczej po wygaśnięciu krótkiej wiadomości dałoby się wrócić do starszej z dłuższą ważnością.
-- Znacznik i bieżący stan zostają **po restarcie aplikacji**, bo są zapisane na dysku. Wiadomość równa znacznikowi (ta sama, którą encoder powtarza w pętli) przywraca stan bez ponownego alarmu.
+- Znacznik i bieżący stan zostają **po restarcie aplikacji**, bo są zapisane na dysku. Wiadomość równa znacznikowi (ta sama, którą encoder powtarza w pętli) niczego nie zmienia.
 - UI pokazuje czas wydania stanu („stan na 12:00”), żeby nieaktualny stan nie wyglądał na bieżący.
 
 Reguła jest w SPEC, „Odbiór” krok 4 (PR #15). Porównanie ze znacznikiem jest logiką protokołu, więc implementacja i test T13 są w `packages/protocol`, a aplikacja tylko przechowuje znacznik. Zostaje okno dla telefonu, który nowszej wiadomości jeszcze nie słyszał, najwyżej do końca ważności starszej wiadomości + 5 min tolerancji (domyślnie ok. 65 min).
@@ -192,11 +192,11 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 ## 11. Czego zabezpieczenie nie robi
 
 - **Wyciek klucza prywatnego:** kto ma klucz, ten podpisze wszystko. Obrona to szyfrowanie pliku i odwołania (poza MVP).
-- **Zagłuszanie:** fizyki nie obejdziemy. Komunikat po prostu nie dotrze, ale też nie da fałszywego alarmu. Ten sam skutek ma wstrzykiwanie śmieciowych ramek do składania (T14).
-- **Zdjęcie alarmu starszym stanem (T13):** to jedyny atak bez wycieku klucza i bez błędu nadawcy, który daje więcej niż brak odbioru, czyli zweryfikowany, ale nieaktualny stan. Ograniczamy go do telefonów, które nie słyszały nowszej wiadomości, i do czasu ważności (rozdział 8).
+- **Zagłuszanie:** fizyki nie obejdziemy. Komunikat po prostu nie dotrze, ale też nie da fałszywego komunikatu. Ten sam skutek ma wstrzykiwanie śmieciowych ramek do składania (T14).
+- **Zdjęcie alertu starszym stanem (T13):** to jedyny atak bez wycieku klucza i bez błędu nadawcy, który daje więcej niż brak odbioru, czyli zweryfikowany, ale nieaktualny stan. Ograniczamy go do telefonów, które nie słyszały nowszej wiadomości, i do czasu ważności (rozdział 8).
 - **Fałszywa aplikacja z podmienioną listą kluczy:** to poza protokołem, chroni przed tym dystrybucja aplikacji.
 - **Poufność:** komunikaty są publiczne z natury, więc nic nie szyfrujemy. Gwarantujemy autentyczność, nie tajność.
-- **Zły zegar telefonu (ponad ±5 min):** prawdziwy komunikat dostanie `invalid` albo `expired`. To błąd w bezpieczną stronę, bo nie wywoła alarmu, ale też niczego nie pokaże.
+- **Zły zegar telefonu (ponad ±5 min):** prawdziwy komunikat dostanie `invalid` albo `expired`. To błąd w bezpieczną stronę, bo nie pokaże podróbki, ale też niczego nie pokaże.
 
 ## 12. Historia decyzji
 
@@ -209,4 +209,5 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 | BHL-60 | Pomiar weryfikacji na iPhonie pominięty | Linear BHL-60 |
 | BHL-72 | Przegląd reguł STAN z BHL-58: nowe ataki T13–T15, znacznik najnowszego stanu trwały po wygaśnięciu i restarcie, jeden licznik ID na klucz | THREATS.md, PR #12 |
 | BHL-72, review #16 i #39 | Alarm tylko przy alercie, który na telefonie jeszcze nie dzwonił (lista kodów zapisana ze znacznikiem); alarm oceniany też przy powtórce, więc `replayed` może dzwonić; najpierw alarm, potem zapis listy | PR #39 |
+| BHL-72 | Bez alarmu (dźwięku, wibracji): odbiór tylko po „Słuchaj”, więc użytkownik i tak patrzy w ekran. Usunięte `shouldAlarm`, lista alertów, które dzwoniły, i reguła 30 min dla pozycji. Zostają plakietka `verified` i znacznik stanu (T13). Zastępuje wiersz wyżej | PR #45 |
 | BHL-82 | Format zaszyfrowanego pliku klucza: PBKDF2-SHA256 600k + AES-256-GCM, wersja i sól w AAD, kod w `packages/protocol` zamiast w encoderze | PR #38 |
