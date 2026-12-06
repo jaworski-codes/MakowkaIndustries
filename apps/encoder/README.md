@@ -127,7 +127,7 @@ Kod: `src/main/signer.ts`, `src/main/issue.ts`, `src/main/signing.ts`.
 
 **Czas wydania** jest zaokrąglany w dół do pełnej minuty i nigdy się nie cofa. Jeśli zegar komputera jest więcej niż 300 s za ostatnią podpisaną wiadomością, konsola odmawia podpisu, bo telefony i tak odrzuciłyby taki komunikat. Przy mniejszym cofnięciu podpisuje i ostrzega operatora.
 
-**Parametry podpisu:** `keyId = 0`, ważność do wyboru w panelu „Nadawanie”: 15 min, 1 h (domyślnie) albo 6 h (BHL-107). Proces główny przyjmuje tylko te trzy wartości i odrzuca każdą inną, która przyjdzie z okna. Dłuższa ważność oznacza mniej nadań, ale dłuższe okno, w którym stare, wciąż ważne nagranie może oszukać telefon, który nie słyszał nowszego stanu (THREATS T13). Dlatego limit to 6 h, choć `SPEC.md` pozwala na ok. 64 h.
+**Parametry podpisu:** `keyId = 0`, ważność do wyboru tylko w zakładce „Komunikaty”, pod listą komunikatów: 15 min, 1 h (domyślnie) albo 6 h (BHL-107). Proces główny przyjmuje tylko te trzy wartości i odrzuca każdą inną, która przyjdzie z okna. Dłuższa ważność oznacza mniej nadań, ale dłuższe okno, w którym stare, wciąż ważne nagranie może oszukać telefon, który nie słyszał nowszego stanu (THREATS T13). Dlatego limit to 6 h, choć `SPEC.md` pozwala na ok. 64 h.
 
 ## 6. Nadawanie
 
