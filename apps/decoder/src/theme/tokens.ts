@@ -1,3 +1,7 @@
+import { iconPaths, pointKinds, type IconName, type PointKind } from '@fala/tokens';
+
+export { iconPaths, type IconName };
+
 export const colors = {
   backdrop: '#0C1115',
   background: '#10161B',
@@ -12,19 +16,10 @@ export const colors = {
   focus: '#10BDFF',
 } as const;
 
-export const pointColors = {
-  water: '#4B96F3',
-  generator: '#10BDFF',
-  charging: '#13B5C7',
-  pharmacy: '#F88181',
-  shelter: '#7B9EB0',
-  fuel: '#909CE1',
-  food: '#FF9E67',
-  medical: '#F88181',
-  assembly: '#4DB546',
-  other: '#94A3AE',
-  danger: '#EA4335',
-} as const;
+export const pointStyles: Record<PointKind | 'other', { color: string; icon: IconName }> = {
+  ...pointKinds,
+  other: { color: '#94A3AE', icon: 'warning' },
+};
 
 export const severityColors = {
   danger: '#EA4335',

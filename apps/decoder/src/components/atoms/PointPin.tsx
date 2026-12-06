@@ -1,16 +1,18 @@
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../../theme/tokens';
+import { colors, type IconName } from '../../theme/tokens';
+import { Icon } from './Icon';
 
 type Props = {
   color: string;
+  icon: IconName;
   selected?: boolean;
 };
 
-export function PointPin({ color, selected = false }: Props) {
+export function PointPin({ color, icon, selected = false }: Props) {
   return (
     <View style={styles.pin}>
       <View style={[styles.head, selected && styles.headSelected, { backgroundColor: color }]}>
-        <View style={[styles.core, selected && styles.coreSelected]} />
+        <Icon name={icon} size={selected ? 22 : 17} color={colors.background} />
       </View>
       <View style={[styles.stalk, selected && styles.stalkSelected, { backgroundColor: color }]} />
       <View style={[styles.ground, { backgroundColor: color }]} />
@@ -37,17 +39,6 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 3,
     borderColor: colors.text,
-  },
-  core: {
-    width: 10,
-    height: 10,
-    borderRadius: 3,
-    backgroundColor: colors.background,
-  },
-  coreSelected: {
-    width: 14,
-    height: 14,
-    borderRadius: 4,
   },
   stalk: {
     width: 2,

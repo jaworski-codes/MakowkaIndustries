@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MapPoint, formatHours, pointKindLabels, pointStatusLabels } from '../../data/points';
-import { colors, fontSizes, pointColors, radii, spacing } from '../../theme/tokens';
+import { colors, fontSizes, pointStyles, radii, spacing } from '../../theme/tokens';
 import { Button } from '../atoms/Button';
+import { Icon } from '../atoms/Icon';
 
 type Props = {
   point: MapPoint;
@@ -12,11 +13,12 @@ type Props = {
 
 export function PointCard({ point, distance, onNavigate }: Props) {
   const hours = formatHours(point.hours);
+  const { color, icon } = pointStyles[point.kind];
   return (
     <View style={styles.card} accessibilityRole="summary">
       <View style={styles.titleRow}>
-        <View style={[styles.badge, { backgroundColor: pointColors[point.kind] }]}>
-          <View style={styles.badgeCore} />
+        <View style={[styles.badge, { backgroundColor: color }]}>
+          <Icon name={icon} size={26} color={colors.background} />
         </View>
         <View style={styles.titleText}>
           <Text style={styles.title}>{pointKindLabels[point.kind]}</Text>
@@ -72,12 +74,6 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  badgeCore: {
-    width: 16,
-    height: 16,
-    borderRadius: 4,
-    backgroundColor: colors.background,
   },
   titleText: {
     flex: 1,
