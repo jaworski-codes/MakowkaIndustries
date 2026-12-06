@@ -2,12 +2,11 @@ import { colors } from '@fala/tokens';
 import { useBroadcastState } from '../../state/BroadcastState';
 import { Icon } from '../atoms/Icon';
 
-export type Section = 'points' | 'messages' | 'history';
+export type Section = 'points' | 'messages';
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'points', label: 'Punkty' },
   { id: 'messages', label: 'Komunikaty' },
-  { id: 'history', label: 'Historia' },
 ];
 
 export function AppHeader({ section, onSection }: { section: Section; onSection: (s: Section) => void }) {

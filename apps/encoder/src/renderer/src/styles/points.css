@@ -53,7 +53,7 @@
 
 /* dialog on the map */
 .point-dialog {
-  position: absolute; z-index: 4; width: 340px; background: var(--c-bg); border-radius: var(--r-xl); padding: 16px;
+  position: absolute; z-index: 4; width: 400px; max-width: calc(100% - 32px); background: var(--c-bg); border-radius: var(--r-xl); padding: 16px;
   display: flex; flex-direction: column; gap: 14px; box-shadow: 0 16px 48px color-mix(in srgb, var(--c-bg-deep) 70%, transparent);
   left: 50%; top: 50%; transform: translate(-50%, -50%);
 }
