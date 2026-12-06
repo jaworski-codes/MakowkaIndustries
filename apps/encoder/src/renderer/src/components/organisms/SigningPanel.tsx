@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { DEFAULT_REPEATS } from '../../domain/airtime';
 import { useBroadcastState } from '../../state/BroadcastState';
 import { Button } from '../atoms/Button';
 import { ErrorList, Field, TextInput } from '../atoms/Field';
@@ -9,7 +10,7 @@ const framesWord = (n: number) => (n === 1 ? 'ramka' : n < 5 ? 'ramki' : 'ramek'
 export function SigningPanel() {
   const { signing, broadcast } = useBroadcastState();
   const { unlocked, busy, unlock, lock } = signing;
-  const { onAir, starting, start, stop } = broadcast;
+  const { onAir, last, starting, start, stop } = broadcast;
   const [password, setPassword] = useState('');
   const errors = [signing.error, broadcast.error].filter((e): e is string => e !== null);
 
@@ -26,8 +27,8 @@ export function SigningPanel() {
       {unlocked ? (
         <>
           <p className="section-sub">
-            Konsola podpisuje stan rejonu i nadaje go w pętli przez głośnik. Zmiana stanu albo mniej niż 15 minut ważności
-            oznacza nową wiadomość z nowym ID.
+            Konsola podpisuje stan rejonu i nadaje go {DEFAULT_REPEATS} razy przez głośnik. Zmiana stanu albo mniej niż 15 minut
+            ważności oznacza nową wiadomość z nowym ID.
           </p>
           <div className="signing-actions">
             {onAir ? (
@@ -43,13 +44,13 @@ export function SigningPanel() {
               Zablokuj klucz
             </Button>
           </div>
-          {onAir && (
+          {last && (
             <p className="signing-result" role="status">
-              Nadaje wiadomość nr {onAir.messageId}: {onAir.frames} {framesWord(onAir.frames)}, wydana {time(onAir.issuedAt)}, ważna do{' '}
-              {time(onAir.validUntil)}.
+              {onAir ? 'Nadaję' : 'Nadano'} wiadomość nr {last.messageId}: {last.frames} {framesWord(last.frames)}, wydana{' '}
+              {time(last.issuedAt)}, ważna do {time(last.validUntil)}.
             </p>
           )}
-          {onAir?.clockBehind && (
+          {last?.clockBehind && (
             <p className="signing-warning" role="alert">
               Zegar komputera cofnął się za ostatnią wiadomość. Czas wydania został przy poprzednim, sprawdź zegar.
             </p>
