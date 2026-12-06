@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import { Receiver, encryptSecretKey, fromHex, generateKeyPair, quantizeCenter, type RegionState } from '@fala/protocol';
 import { TEST_KEY } from '@fala/protocol/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { VALIDITY_OPTIONS } from '../renderer/src/domain/validity';
-import { VALIDITY_MINUTES, createSigner } from './signer';
+import { DEFAULT_VALID_MINUTES as CONSOLE_DEFAULT, VALIDITY_OPTIONS } from '../renderer/src/domain/validity';
+import { DEFAULT_VALID_MINUTES, VALIDITY_MINUTES, createSigner } from './signer';
 
 const T = 1_796_558_400;
 const PASSWORD = 'correct horse battery';
@@ -137,8 +137,9 @@ describe('signer', () => {
     expect(await signer.sign(STATE)).toMatchObject({ ok: true, messageId: 0 });
   });
 
-  it('the console offers exactly the validity values main accepts', () => {
+  it('the console offers exactly the validity values and default main uses', () => {
     expect(VALIDITY_OPTIONS.map((o) => o.minutes)).toEqual([...VALIDITY_MINUTES]);
+    expect(CONSOLE_DEFAULT).toBe(DEFAULT_VALID_MINUTES);
   });
 
   it('lock forgets the key', async () => {
