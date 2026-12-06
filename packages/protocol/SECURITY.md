@@ -202,7 +202,7 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 - **Zalewanie (T15):** dużo fałszywych ramek albo podróbek. Ogranicza je przepustowość modemu (mniej niż 1 weryfikacja BLS na sekundę) i limit 64 buforów składania, więc zalew najwyżej opóźnia odbiór do kolejnego powtórzenia.
 - **Fałszywa aplikacja z podmienioną listą kluczy:** to poza protokołem, chroni przed tym dystrybucja aplikacji.
 - **Poufność:** komunikaty są publiczne z natury, więc nic nie szyfrujemy. Gwarantujemy autentyczność, nie tajność.
-- **Zły zegar telefonu (ponad ±5 min):** prawdziwy komunikat dostanie `invalid` albo `expired`. To błąd w bezpieczną stronę, bo nie pokaże podróbki, ale też niczego nie pokaże.
+- **Zły zegar telefonu (ponad ±5 min):** prawdziwy komunikat dostanie `invalid` albo `expired`. To błąd w bezpieczną stronę, bo nie pokaże podróbki, ale też nie pokaże treści, najwyżej informację „odebrano niezweryfikowany komunikat”.
 
 ## 12. Historia decyzji
 
