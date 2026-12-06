@@ -94,3 +94,28 @@ const unknownAlert: Record<Language, string> = {
 export function alertText(code: number, language: Language): string {
   return alertTexts[code]?.[language] ?? unknownAlert[language];
 }
+
+export type AlertTone = 'danger' | 'warning' | 'stayHome' | 'neutral';
+export type AlertTopic = { name: Record<Language, string>; tone: AlertTone };
+
+// Same grouping as the console (apps/encoder domain/alerts.ts). UI-only: SPEC says the high byte means nothing to the protocol.
+const topics: Record<number, AlertTopic> = {
+  0x01: { name: { pl: 'Ogólne', uk: 'Загальні', en: 'General' }, tone: 'neutral' },
+  0x02: { name: { pl: 'Zostań w ukryciu', uk: 'Залишайтеся в укритті', en: 'Shelter in place' }, tone: 'stayHome' },
+  0x03: { name: { pl: 'Ewakuacja', uk: 'Евакуація', en: 'Evacuation' }, tone: 'danger' },
+  0x04: { name: { pl: 'Powódź', uk: 'Повінь', en: 'Flood' }, tone: 'warning' },
+  0x05: { name: { pl: 'Pożar', uk: 'Пожежа', en: 'Fire' }, tone: 'warning' },
+  0x06: { name: { pl: 'Skażenie', uk: 'Забруднення', en: 'Contamination' }, tone: 'danger' },
+  0x07: { name: { pl: 'Pogoda', uk: 'Погода', en: 'Weather' }, tone: 'warning' },
+  0x08: { name: { pl: 'Prąd, woda, łączność', uk: 'Світло, вода, зв’язок', en: 'Power, water, network' }, tone: 'neutral' },
+  0x09: { name: { pl: 'Szpitale', uk: 'Лікарні', en: 'Hospitals' }, tone: 'neutral' },
+  0x0a: { name: { pl: 'Inne', uk: 'Інше', en: 'Other' }, tone: 'neutral' },
+};
+const codeTopics: Record<number, AlertTopic> = {
+  0x0a01: { name: { pl: 'Alarm', uk: 'Тривога', en: 'Alert' }, tone: 'danger' },
+};
+
+export function alertTopic(code: number): AlertTopic | undefined {
+  if (!(code in alertTexts)) return undefined;
+  return codeTopics[code] ?? topics[code >> 8];
+}
