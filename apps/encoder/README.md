@@ -16,7 +16,7 @@ Dokumentacja techniczna aplikacji nadawcy. Jest dla osób, które rozwijają kon
 10. [Testy](#10-testy)
 11. [Narzędzie wiersza poleceń](#11-narzędzie-wiersza-poleceń)
 12. [Komunikaty błędów](#12-komunikaty-błędów)
-13. [Ograniczenia](#13-ograniczenia)
+13. [Ograniczenia i plany](#13-ograniczenia-i-plany)
 14. [Słowniczek](#14-słowniczek)
 
 ## 1. W skrócie
@@ -241,13 +241,17 @@ Przy odmowie proces główny zwraca do okna `{ ok: false, reason }`, a konsola p
 | „Stanu rejonu nie da się zakodować” | np. stan nie mieści się w 15 ramkach | usunąć część punktów lub komunikatów |
 | „Nie da się zapisać licznika” | błąd zapisu na dysku | sprawdzić uprawnienia i wolne miejsce |
 
-## 13. Ograniczenia
+## 13. Ograniczenia i plany
 
 - **Jeden rejon i jeden klucz.** Licznik wiadomości jest lokalny, więc jednym kluczem może podpisywać tylko jedna konsola.
 - **Strefy** (np. obszar zalewowy) protokół już obsługuje, ale konsola jeszcze ich nie rysuje.
 - **Historia nadań** nie jest zaimplementowana.
 - **Brak instalatora.** Konsolę uruchamia się z repozytorium.
 - **Kanał jednokierunkowy.** Konsola nie wie, czy ktoś odebrał komunikat.
+
+W przyszłości planujemy dodać:
+
+- **Jasny motyw.** Dziś konsola ma tylko ciemny motyw. Planujemy przełącznik motywu jasnego, przydatny np. w jasno oświetlonym pomieszczeniu sztabu. Kolory pochodzą z design tokenów (`packages/tokens`, wczytywane przez `renderer/src/styles/applyTokens.ts`), Jasny motyw to więc głównie drugi zestaw tokenów i przełącznik w interfejsie. Osobno trzeba przygotować jasną wersję stylu mapy (`renderer/src/map/style.ts`, `styles/map.css`), bo ma własne kolory zapisane na stałe.
 
 ## 14. Słowniczek
 
