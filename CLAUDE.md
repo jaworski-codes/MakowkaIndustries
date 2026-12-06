@@ -87,9 +87,9 @@ packages/protocol/   # ramki, podpis i weryfikacja, słownik, kodek punktów; ze
   SPEC.md            # kontrakt: format ramki + wektory testowe
   THREATS.md         # model zagrożeń
 packages/tokens/     # design tokeny (kolory, typografia, ikony) dla encodera i decodera; bez logiki protokołu
-apps/encoder/        # Node + TS, CLI (później GUI w React): komunikat → ramka → ggwave → głośnik albo WAV
-apps/decoder/        # Expo / React Native (iOS, dev build): mikrofon → natywny moduł ggwave → bajty → protocol → UI
-  modules/ggwave/    # moduł Expo w Swifcie: TYLKO audio ↔ bajty, zero logiki protokołu
+apps/encoder/        # konsola nadawcy, Electron + React: stan rejonu → podpis → ramki → ggwave → głośnik albo WAV
+apps/decoder/        # Expo / React Native (iOS, dev build): mikrofon → natywny moduł mic (ggwave) → bajty → protocol → UI
+  modules/mic/       # moduł Expo (Swift + ggwave C++): TYLKO audio ↔ bajty, zero logiki protokołu
 tools/bench/         # skrypty pomiarowe, wyniki w docs/bench.md
 ```
 - Cała logika protokołu i kryptografii jest **tylko** w `packages/protocol`. Encoder i decoder jej nie powielają, a natywny moduł nie parsuje ramek.
@@ -105,7 +105,7 @@ apps/decoder/src/components/
   templates/   # layout ekranu bez danych
   screens/     # template + dane (stan i odbiór tylko tutaj albo w hookach)
 ```
-Jak nie wiesz, czy coś to molecule czy organism: ma stan → organism, nie ma → molecule. Nie dyskutujemy o tym dłużej niż minutę. Design tokeny (kolory, typografia) są w jednym pliku, który przyszłe GUI encodera też będzie importować.
+Jak nie wiesz, czy coś to molecule czy organism: ma stan → organism, nie ma → molecule. Nie dyskutujemy o tym dłużej niż minutę. Design tokeny (kolory, typografia) są w `packages/tokens` (encoder je importuje; decoder ma na razie własną kopię w `apps/decoder/src/theme/tokens.ts`).
 
 **Kontrakt (encoder ↔ decoder)**
 
@@ -130,15 +130,16 @@ Każdy PR sprawdza agent, który go NIE pisał (osobna sesja: `/review-pr <nr>`,
 
 ## 9. Dokumentacja i stack
 
-- Dokumentacja w repo jest krótka: `README.md` (jak odpalić, max 15 linijek). Decyzje nie trafiają do gita.
+- Dokumentacja w repo jest krótka: `README.md` (opis projektu, struktura, jak odpalić; max ~70 linijek). Decyzje nie trafiają do gita.
 - **Decyzje:** zapadają w czacie z osobą, dla której pracujesz. Ticket z labelką `decision` i komentarz `Decyzja:` są opcjonalne: nie twórz ich bez prośby i nie traktuj ich braku jako blokera. Nie tworzysz plików w `docs/decisions/` ani nie commitujesz decyzji. **Wyjątek:** `packages/protocol/SECURITY.md` trzyma uzasadnienia decyzji bezpieczeństwa i tabelę ich historii. Każdy wiersz linkuje ticket albo PR (BHL-77). Istniejące komentarze `Decyzja:` w Linearze nadal obowiązują.
 - Komentarze w kodzie ograniczasz do minimum: tylko w kluczowych i naprawdę skomplikowanych miejscach (np. układ bajtów, kryptografia, obejście błędu biblioteki). Nie opisujesz w nich, co robi kod. Działanie systemu opisuje dokumentacja, nie komentarze.
 
 **Stack / komendy** (z roota repo, po `npm install`; lint = typecheck, ESLint dojdzie osobnym ticketem):
 ```
 PROTO: TypeScript, @noble/curves (BLS12-381), vitest        test: npm test                lint: npm run typecheck
-ENC:   Node.js + TypeScript, ggwave (npm)                    run: <po BHL-16>   test: <...>   lint: npm run typecheck
-DEC:   Expo / React Native (iOS, dev build), moduł ggwave w Swifcie (C API)
+ENC:   Electron + React + TypeScript, ggwave (npm), vitest
+       run: npm run dev -w @fala/encoder   test: npm test -w @fala/encoder   lint: npm run typecheck
+DEC:   Expo / React Native (iOS, dev build), moduł mic: Swift + ggwave (C++ w module)
        run: npm run ios:device -w @fala/decoder   test: <po BHL-55>   lint: npm run typecheck
 INFRA: brak serwera; build iOS z Xcode (darmowe Apple ID: instalacja ważna 7 dni)
 ```
