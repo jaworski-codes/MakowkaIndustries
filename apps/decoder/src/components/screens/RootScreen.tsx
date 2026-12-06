@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { type Language, strings } from '../../data/strings';
 import { LanguageProvider } from '../../hooks/useLanguage';
 import { useRegionStates } from '../../hooks/useRegionStates';
@@ -16,10 +16,28 @@ export function RootScreen() {
   const [tab, setTab] = useState<Tab>('map');
   const [language, setLanguage] = useState<Language>('pl');
   const { regions, history, receivedAt, unverifiedAt, dismissUnverified, onFrame } = useRegionStates();
-  const tabs: { value: Tab; label: string }[] = (['map', 'messages', 'history'] as const).map((value) => ({
-    value,
-    label: strings[language].tabs[value],
-  }));
+  const t = strings[language];
+  const alertsKey = regions.map((region) => `${region.regionKey}:${region.state.alerts.join(',')}`).join('|');
+  const [seenAlertsKey, setSeenAlertsKey] = useState(alertsKey);
+  const unread = alertsKey !== seenAlertsKey && regions.length > 0;
+  const activeCount = regions.reduce((sum, region) => sum + region.state.alerts.length, 0);
+
+  useEffect(() => {
+    if (tab === 'messages' || regions.length === 0) setSeenAlertsKey(alertsKey);
+  }, [tab, alertsKey, regions.length]);
+
+  const tabs = (['map', 'messages', 'history'] as const).map((value) => {
+    const label = t.tabs[value];
+    if (value !== 'messages') return { value, label };
+    const a11y = [label, unread && t.tabUnreadA11y, activeCount > 0 && t.tabActiveA11y(activeCount)];
+    return {
+      value,
+      label,
+      unread,
+      count: activeCount,
+      accessibilityLabel: a11y.filter(Boolean).join(', '),
+    };
+  });
 
   return (
     <LanguageProvider value={language}>
@@ -36,6 +54,7 @@ export function RootScreen() {
         {tab === 'map' && (
           <MapScreen
             regions={regions}
+            receivedAt={receivedAt}
             unverifiedAt={unverifiedAt === null ? null : formatTime(unverifiedAt)}
             onDismissUnverified={dismissUnverified}
             onFrame={onFrame}

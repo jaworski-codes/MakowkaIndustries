@@ -3,7 +3,7 @@ import { colors } from '../../theme/tokens';
 import { TabLink } from '../atoms/TabLink';
 
 type Props<T extends string> = {
-  tabs: { value: T; label: string }[];
+  tabs: { value: T; label: string; unread?: boolean; count?: number; accessibilityLabel?: string }[];
   value: T;
   onChange: (tab: T) => void;
 };
@@ -16,6 +16,9 @@ export function TabBar<T extends string>({ tabs, value, onChange }: Props<T>) {
           key={tab.value}
           label={tab.label}
           selected={tab.value === value}
+          unread={tab.unread}
+          count={tab.count}
+          accessibilityLabel={tab.accessibilityLabel}
           onPress={() => onChange(tab.value)}
         />
       ))}
