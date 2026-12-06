@@ -10,7 +10,7 @@ const framesWord = (n: number) => (n === 1 ? 'ramka' : n < 5 ? 'ramki' : 'ramek'
 export function SigningPanel() {
   const { signing, broadcast } = useBroadcastState();
   const { unlocked, busy, unlock, lock } = signing;
-  const { onAir, last, starting, start, stop } = broadcast;
+  const { onAir, mode, last, starting, start, stop } = broadcast;
   const [password, setPassword] = useState('');
   const errors = [signing.error, broadcast.error].filter((e): e is string => e !== null);
 
@@ -27,18 +27,23 @@ export function SigningPanel() {
       {unlocked ? (
         <>
           <p className="section-sub">
-            Konsola podpisuje stan rejonu i nadaje go {DEFAULT_REPEATS} razy przez głośnik. Zmiana stanu albo mniej niż 15 minut
-            ważności oznacza nową wiadomość z nowym ID.
+            „Nadaj {DEFAULT_REPEATS}×” podpisuje stan rejonu i nadaje go {DEFAULT_REPEATS} razy przez głośnik. W pętli konsola nadaje
+            do zatrzymania, a po zmianie stanu albo gdy zostaje mniej niż 15 minut ważności podpisuje nową wiadomość z nowym ID.
           </p>
           <div className="signing-actions">
-            {onAir ? (
+            {onAir || starting ? (
               <Button icon="close" onClick={stop}>
-                Zatrzymaj nadawanie
+                {starting ? 'Podpisuję… (anuluj)' : 'Zatrzymaj nadawanie'}
               </Button>
             ) : (
-              <Button icon="radio" disabled={busy || starting} onClick={() => void start()}>
-                {starting ? 'Podpisuję…' : 'Nadaj'}
-              </Button>
+              <>
+                <Button icon="radio" disabled={busy} onClick={() => void start('twice')}>
+                  Nadaj {DEFAULT_REPEATS}×
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={() => void start('loop')}>
+                  Nadawaj w pętli
+                </Button>
+              </>
             )}
             <Button variant="secondary" disabled={busy} onClick={() => void lock()}>
               Zablokuj klucz
@@ -46,7 +51,7 @@ export function SigningPanel() {
           </div>
           {last && (
             <p className="signing-result" role="status">
-              {onAir ? 'Nadaję' : 'Nadano'} wiadomość nr {last.messageId}: {last.frames} {framesWord(last.frames)}, wydana{' '}
+              {!onAir ? 'Nadano' : mode === 'loop' ? 'Nadaję w pętli' : 'Nadaję'} wiadomość nr {last.messageId}: {last.frames} {framesWord(last.frames)}, wydana{' '}
               {time(last.issuedAt)}, ważna do {time(last.validUntil)}.
             </p>
           )}
