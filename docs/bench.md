@@ -33,17 +33,7 @@ Telefon 1 m od głośnika. Przez pierwsze 20 przebiegów w pomieszczeniu była c
 
 ## Wnioski
 
-- **Przy 1 m w ciszy tor działa bez strat** (80/80). To mniej niż „~6% strat na ramkę” zapisane w SPEC, ale przy 80 próbach przedział niepewności jest szeroki (do ok. 4,5% strat przy 95% ufności), więc SPEC poprawiamy dopiero po kolejnych seriach.
+- **Przy 1 m w ciszy tor działa bez strat** (80/80). To mniej niż „~6% strat na ramkę” zapisane w SPEC, ale przy 80 próbach przedział niepewności jest szeroki (do ok. 4,5% strat przy 95% ufności), więc wartości w SPEC nie zmieniamy.
 - **Mowa przy mikrofonie jest głównym zagrożeniem dla odbioru.** Pasmo AUDIBLE_FASTEST pokrywa się z pasmem mowy. Przy rozmowie przy telefonie strata sięga ok. 40%. Obronę dają powtórzenia: składanie ramek z różnych przebiegów sprawia, że wiadomość i tak dociera, tylko później.
-- **Zalecenie operacyjne:** telefon w odległości do 1 m od głośnika i bez rozmowy przy mikrofonie w trakcie odbioru. Większych odległości jeszcze nie mierzyliśmy (scenariusze poniżej).
+- **Zalecenie operacyjne:** telefon w odległości do 1 m od głośnika i bez rozmowy przy mikrofonie w trakcie odbioru. Innych odległości i stałego szumu w tle nie mierzyliśmy, więc nie składamy obietnic poza tym zakresem.
 
-## Do zmierzenia
-
-| Scenariusz | Przebiegi | Status |
-|---|---|---|
-| 1 m, cisza | 30 | zmierzone (przebiegi 1–20 jako cisza) |
-| 1 m, rozmowa przy mikrofonie | 10 | zmierzone (przebiegi 21–30) |
-| 0,5 m, cisza | 10 | — |
-| 3 m, cisza | 10 | — |
-| 0,5 / 1 / 3 m, stały szum w tle | 10 | — |
-| przerwa w nagraniu (składanie z powtórzeń) | 10 | — |
