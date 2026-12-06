@@ -1,4 +1,5 @@
 import { colors } from '@fala/tokens';
+import { useBroadcastState } from '../../state/BroadcastState';
 import { Icon } from '../atoms/Icon';
 
 export type Section = 'points' | 'messages' | 'history';
@@ -10,6 +11,7 @@ const SECTIONS: { id: Section; label: string }[] = [
 ];
 
 export function AppHeader({ section, onSection }: { section: Section; onSection: (s: Section) => void }) {
+  const { onAir } = useBroadcastState().broadcast;
   return (
     <header className={`header ${window.fala?.platform === 'darwin' ? 'mac' : ''}`}>
       <div className="brand">
@@ -30,6 +32,11 @@ export function AppHeader({ section, onSection }: { section: Section; onSection:
           </button>
         ))}
       </nav>
+      {onAir && (
+        <span className="on-air" role="status">
+          Nadaje wiadomość nr {onAir.messageId}
+        </span>
+      )}
     </header>
   );
 }
