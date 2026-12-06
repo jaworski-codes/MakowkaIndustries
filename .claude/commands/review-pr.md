@@ -27,7 +27,7 @@ You review PR #$ARGUMENTS. You did not write it. You do not edit code, push, app
 **Security (§7, hard rules):**
 - No private keys or key files in the diff, and key files are covered by `.gitignore`.
 - The signature covers every frame field except the signature itself and the frame numbers.
-- Only `verified` is shown as a genuine message (verified badge). Any other status never looks like one. There is no alarm (sound, vibration, notification): flag any that gets added.
+- Only `verified` is shown as a genuine message (verified badge). Content with any other status is never shown, not even with a warning; for `unknown_sender`/`invalid` only a neutral "unverified message received" notice, without content or alert styling. There is no alarm (sound, vibration, notification): flag any that gets added.
 - `packages/protocol` returns an error status on garbage or truncated bytes and never throws.
 - Every MVP attack in THREATS.md touched by this PR has a test.
 

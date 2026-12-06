@@ -22,7 +22,7 @@ ID klucza (1 B) | czas wydania (3 B) | ważność (1 B) | podpis BLS12-381 (48 B
 
 - Nadawca podpisuje kluczem prywatnym: nagłówek (wersja, typ, ID wiadomości), treść i pierwsze 5 B stopki.
 - Telefon ma wbudowaną listę kluczy publicznych zaufanych nadawców i sprawdza podpis, czas i to, czy już widział ten komunikat.
-- Jako prawdziwy komunikat (plakietka „zweryfikowano”) aplikacja pokazuje **tylko** status `verified`. Każdy inny wynik jest wyraźnie oznaczony i nigdy tak nie wygląda. Alarmu (dźwięku, wibracji) nie ma: odbiór startuje po kliknięciu „Słuchaj”, więc użytkownik patrzy w ekran.
+- Jako prawdziwy komunikat (plakietka „zweryfikowano”) aplikacja pokazuje **tylko** status `verified`. Przy `unknown_sender` i `invalid` aplikacja pokazuje tylko, że odebrała niezweryfikowany komunikat, bez jego treści. Alarmu (dźwięku, wibracji) nie ma: odbiór startuje po kliknięciu „Słuchaj”, więc użytkownik patrzy w ekran.
 
 ## 3. Wybór schematu podpisu
 
@@ -130,12 +130,12 @@ Silnik składa komplet ramek i woła `verify(header, body, trustedKeys, now, see
 |---|---|---|
 | `verified` | podpis poprawny, czas w oknie, pierwszy raz | komunikat jako prawdziwy, plakietka „zweryfikowano” |
 | `replayed` | jak `verified`, ale już pokazany | nic nowego, komunikat już jest na ekranie |
-| `expired` | prawdziwy, ale nieaktualny | historia |
-| `unknown_sender` | podpisany kluczem spoza listy | „niezweryfikowany” |
-| `invalid` | podróbka, zmiana po drodze albo czas z przyszłości | „niezweryfikowany” |
+| `expired` | prawdziwy, ale nieaktualny | nic; stan, który wygasł już po przyjęciu, aplikacja sama przenosi do historii (SPEC, „Odbiór” krok 5) |
+| `unknown_sender` | podpisany kluczem spoza listy | „odebrano niezweryfikowany komunikat”, bez treści |
+| `invalid` | podróbka, zmiana po drodze albo czas z przyszłości | „odebrano niezweryfikowany komunikat”, bez treści |
 | `malformed` | śmieci, zły format | nic albo log |
 
-Reguła z CLAUDE.md: niezweryfikowany komunikat nigdy nie wygląda jak zweryfikowany, ani kolorem, ani plakietką.
+Reguła z CLAUDE.md: treść bez `verified` nigdy nie trafia do UI, nawet z ostrzeżeniem, bo podróbka z ostrzeżeniem nadal niesie treść atakującego. `verify()` i tak zwraca treść tylko przy `verified` i `replayed`. Sam fakt odebrania niezweryfikowanego komunikatu aplikacja pokazuje neutralnie (bez koloru i ikon alertu), żeby użytkownik wiedział, że ktoś nadaje coś niepodpisanego. Atakujący może tym zasypywać ekran, więc to jedna informacja z godziną ostatniego takiego odbioru, a nie lista. Znika 5 min po ostatnim niezweryfikowanym odbiorze (jak bufor składania). Informacja nie oskarża nadawcy o fałszerstwo, bo `invalid` dostaje też prawdziwy komunikat na telefonie z zegarem przesuniętym o ponad 5 min, a przekłamany bajt ID klucza daje `unknown_sender` (THREATS, „Zegar telefonu”). Dlatego brzmi „niezweryfikowany”, a nie „fałszywy”.
 
 ## 8. Powtórki (replay)
 
@@ -202,7 +202,7 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 - **Zalewanie (T15):** dużo fałszywych ramek albo podróbek. Ogranicza je przepustowość modemu (mniej niż 1 weryfikacja BLS na sekundę) i limit 64 buforów składania, więc zalew najwyżej opóźnia odbiór do kolejnego powtórzenia.
 - **Fałszywa aplikacja z podmienioną listą kluczy:** to poza protokołem, chroni przed tym dystrybucja aplikacji.
 - **Poufność:** komunikaty są publiczne z natury, więc nic nie szyfrujemy. Gwarantujemy autentyczność, nie tajność.
-- **Zły zegar telefonu (ponad ±5 min):** prawdziwy komunikat dostanie `invalid` albo `expired`. To błąd w bezpieczną stronę, bo nie pokaże podróbki, ale też niczego nie pokaże.
+- **Zły zegar telefonu (ponad ±5 min):** prawdziwy komunikat dostanie `invalid` albo `expired`. To błąd w bezpieczną stronę, bo nie pokaże podróbki, ale też nie pokaże treści, najwyżej informację „odebrano niezweryfikowany komunikat”.
 
 ## 12. Historia decyzji
 
@@ -216,4 +216,5 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 | BHL-72 | Przegląd reguł STAN z BHL-58: nowe ataki T13–T15, znacznik najnowszego stanu trwały po wygaśnięciu i restarcie, jeden licznik ID na klucz | THREATS.md, PR #12 |
 | BHL-72, review #16 i #39 | Alarm tylko przy alercie, który na telefonie jeszcze nie dzwonił (lista kodów zapisana ze znacznikiem); alarm oceniany też przy powtórce, więc `replayed` może dzwonić; najpierw alarm, potem zapis listy | PR #39 |
 | BHL-72 | Bez alarmu (dźwięku, wibracji): odbiór tylko po „Słuchaj”, więc użytkownik i tak patrzy w ekran. Usunięte `shouldAlarm`, lista alertów, które dzwoniły, i reguła 30 min dla pozycji. Zostają plakietka `verified` i znacznik stanu (T13). Zastępuje wiersz wyżej | PR #45 |
+| BHL-72 | Treść bez `verified` nigdy niepokazana, bo podróbka z ostrzeżeniem to nadal dezinformacja. Przy `unknown_sender` i `invalid` sama informacja „odebrano niezweryfikowany komunikat” | PR #55 |
 | BHL-82 | Format zaszyfrowanego pliku klucza: PBKDF2-SHA256 600k + AES-256-GCM, wersja i sól w AAD, kod w `packages/protocol` zamiast w encoderze | PR #38 |

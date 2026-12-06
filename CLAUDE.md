@@ -120,7 +120,7 @@ Kontraktem jest format ramki: jakie bajty lecą przez dźwięk i co oznaczają. 
 **Bezpieczeństwo (twarde reguły)**
 - Klucze prywatne **nigdy** nie trafiają do repo, a pliki kluczy są w `.gitignore`. W demo trzymamy je w pliku zaszyfrowanym hasłem.
 - Podpis obejmuje wszystkie pola wiadomości oprócz samego podpisu i numerów ramek (`nr | liczba ramek` celowo nie jest podpisane, żeby dało się składać wiadomość z różnych powtórzeń, patrz `SPEC.md`). Każda zmiana pól to zmiana kontraktu.
-- Niezweryfikowany komunikat nigdy nie wygląda jak zweryfikowany: ani kolorem, ani plakietką. Alarmu (dźwięku, wibracji) nie ma, bo odbiór startuje po „Słuchaj”.
+- Treść komunikatu bez statusu `verified` nigdy nie trafia do UI, nawet z ostrzeżeniem. Wolno pokazać tylko neutralną informację „odebrano niezweryfikowany komunikat”, bez treści i bez wyglądu alertu. Alarmu (dźwięku, wibracji) nie ma, bo odbiór startuje po „Słuchaj”.
 - Każdy atak z `THREATS.md` oznaczony jako MVP ma test. Nowy atak: najpierw test, potem obrona.
 - `packages/protocol` nie rzuca wyjątków na śmieciowe bajty z mikrofonu, tylko zwraca status błędu.
 
