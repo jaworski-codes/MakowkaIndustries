@@ -105,7 +105,7 @@ apps/decoder/src/components/
   templates/   # layout ekranu bez danych
   screens/     # template + dane (stan i odbiór tylko tutaj albo w hookach)
 ```
-Jak nie wiesz, czy coś to molecule czy organism: ma stan → organism, nie ma → molecule. Nie dyskutujemy o tym dłużej niż minutę. Design tokeny (kolory, typografia) są w `packages/tokens`, z którego korzystają encoder i decoder.
+Jak nie wiesz, czy coś to molecule czy organism: ma stan → organism, nie ma → molecule. Nie dyskutujemy o tym dłużej niż minutę. Design tokeny (kolory, typografia) są w `packages/tokens` (encoder je importuje; decoder ma na razie własną kopię w `apps/decoder/src/theme/tokens.ts`).
 
 **Kontrakt (encoder ↔ decoder)**
 
