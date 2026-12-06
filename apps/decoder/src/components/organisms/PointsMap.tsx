@@ -5,7 +5,7 @@ import { MapPoint, mapCenter, pointKindLabels } from '../../data/points';
 import { useMapTilesUrl } from '../../hooks/useMapTilesUrl';
 import { useUserPosition } from '../../hooks/useUserPosition';
 import { buildMapStyle } from '../../theme/mapStyle';
-import { colors, pointColors } from '../../theme/tokens';
+import { colors, pointStyles } from '../../theme/tokens';
 import { distanceMeters, formatWalkingDistance } from '../../utils/distance';
 import { PointPin } from '../atoms/PointPin';
 import { EmptyState } from '../molecules/EmptyState';
@@ -82,7 +82,7 @@ export function PointsMap({ points, overlay }: Props) {
             onPress={() => select(point.id)}
           >
             <View pointerEvents="none" accessibilityLabel={pointKindLabels[point.kind]}>
-              <PointPin color={pointColors[point.kind]} selected={point.id === selectedId} />
+              <PointPin {...pointStyles[point.kind]} selected={point.id === selectedId} />
             </View>
           </ViewAnnotation>
         ))}
