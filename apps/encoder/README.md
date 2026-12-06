@@ -251,7 +251,7 @@ Przy odmowie proces główny zwraca do okna `{ ok: false, reason }`, a konsola p
 
 W przyszłości planujemy dodać:
 
-- **Jasny motyw.** Dziś konsola ma tylko ciemny motyw. Planujemy przełącznik motywu jasnego, przydatny np. w jasno oświetlonym pomieszczeniu sztabu. Kolory pochodzą z design tokenów (`packages/tokens`, wczytywane przez `renderer/src/styles/applyTokens.ts`), Jasny motyw to więc głównie drugi zestaw tokenów i przełącznik w interfejsie. Osobno trzeba przygotować jasną wersję stylu mapy (`renderer/src/map/style.ts`, `styles/map.css`), bo ma własne kolory zapisane na stałe.
+- **Jasny motyw.** Dziś konsola ma tylko ciemny motyw. Planujemy przełącznik motywu jasnego, przydatny np. w jasno oświetlonym pomieszczeniu sztabu. Kolory pochodzą z design tokenów (`packages/tokens`, wczytywane przez `renderer/src/styles/applyTokens.ts`), więc jasny motyw to głównie drugi zestaw tokenów i przełącznik w interfejsie. Osobno trzeba przygotować jasną wersję stylu mapy (`renderer/src/map/style.ts`, `styles/map.css`), bo ma własne kolory zapisane na stałe.
 
 ## 14. Słowniczek
 
