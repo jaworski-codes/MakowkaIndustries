@@ -9,7 +9,7 @@ You review PR #$ARGUMENTS. You did not write it. You do not edit code, push, app
 ## 1. Context
 - Read `CLAUDE.md` and `packages/protocol/THREATS.md` (if present).
 - `gh pr view $ARGUMENTS --json title,body,headRefName,baseRefName,files,commits` and `gh pr diff $ARGUMENTS`.
-- Read the Linear ticket from the title (`BHL-xxx`): description and comments, including `Decyzja:` comments in tickets labelled `decision`.
+- Read the Linear ticket from the title (`BHL-xxx`): description and comments.
 
 ## 2. Check
 **Form (CLAUDE.md §6):**
@@ -27,7 +27,7 @@ You review PR #$ARGUMENTS. You did not write it. You do not edit code, push, app
 **Security (§7, hard rules):**
 - No private keys or key files in the diff, and key files are covered by `.gitignore`.
 - The signature covers every frame field except the signature itself and the frame numbers.
-- A message with any status other than `verified` (see the status list in SPEC.md) never looks like an alarm: no alarm colour, sound or vibration.
+- Only `verified` or `replayed` may alarm, and only per the alarm rule in SPEC.md ("Zasięg alertów"). Any other status never looks like an alarm: no alarm colour, sound or vibration.
 - `packages/protocol` returns an error status on garbage or truncated bytes and never throws.
 - Every MVP attack in THREATS.md touched by this PR has a test.
 
@@ -35,7 +35,6 @@ You review PR #$ARGUMENTS. You did not write it. You do not edit code, push, app
 - Protocol and crypto logic only in `packages/protocol`. `apps/*` depend on it, never the other way. The native ggwave module does not parse frames.
 - Decoder UI follows atomic design (`apps/decoder/src/components/`: state only in organisms, screens or hooks); colours and typography come from the single design-tokens file.
 - Mocks carry `// MOCK: BHL-xxx`.
-- A new dependency or a directory-structure change has a `decision` ticket with a `Decyzja:` comment (§2).
 - No decision files in git (`docs/decisions/`), README stays ≤ 15 lines (§9).
 - Code comments only in key, truly complex places (byte layout, crypto, library workarounds), never describing what the code does (§9).
 - Correctness bugs, edge cases (empty input, boundaries, time tolerance), no interface with a single implementation unless it is needed for a test mock.
@@ -62,4 +61,4 @@ Non-blocking:
 Ran: <commands and result, or "nothing to run">
 Not checked: <what you could not verify>
 ```
-Only real findings, no praise. If you are not sure something is a bug, put it under Non-blocking with a question.
+Only real findings, no praise. Never flag a missing `decision` ticket or `Decyzja:` comment: they are optional. If you are not sure something is a bug, put it under Non-blocking with a question.

@@ -72,7 +72,7 @@ Odległość telefonu od środka: po kole wielkim (haversine, promień Ziemi 637
 **Alarm** (kolor, dźwięk, wibracja) włącza się **wtedy i tylko wtedy**, gdy:
 
 ```
-verified  ∧  ¬ĆWICZENIA  ∧  ( pozycja w promieniu  ∨  (brak pozycji ∧ R = 0) )
+(verified ∨ replayed)  ∧  ¬ĆWICZENIA  ∧  nowy alert  ∧  ( pozycja w promieniu  ∨  (brak pozycji ∧ R = 0) )
 ```
 
 W każdym innym przypadku komunikat jest pokazany bez alarmu. Objaśnienia:
@@ -80,6 +80,7 @@ W każdym innym przypadku komunikat jest pokazany bez alarmu. Objaśnienia:
 - **Pozycja telefonu:** bieżąca z GPS, a bez niej ostatnia znana, jeśli ma **< 30 min** (aplikacja zapisuje ją trwale razem z czasem). Starsza pozycja = brak pozycji, bo telefon mógł się przemieścić. GPS działa bez internetu, ale w budynku często nie ma fixu.
 - **Brak pozycji i `R = 0`:** wiadomość lokalna usłyszana z głośnika oznacza, że telefon jest blisko, a cichy alert ewakuacji jest gorszy od alarmu na wyrost. Przy `R > 0` brak pozycji nie daje alarmu, żeby radio ogólnopolskie nie dzwoniło dla innego miasta. Obszar jest wtedy zaznaczony na mapie.
 - **Poza promieniem:** komunikat jako informacja o innym obszarze.
+- **Nowy alert:** wiadomość ma co najmniej jeden alert, który na tym telefonie jeszcze nie dał alarmu w bieżącym stanie rejonu. Telefon pamięta dla pary `(ID klucza, środek rejonu)` listę kodów, które już dały alarm, i zapisuje ją razem ze znacznikiem i stanem (krok 4 „Odbioru”). Po alarmie na listę trafiają **wszystkie** kody alertów z tej wiadomości, a gdy alarmu nie było (poza promieniem, ĆWICZENIA, brak pozycji przy `R > 0`), **żaden**. Kod znika z listy, gdy alert znika ze stanu albo stan wygasa (krok 5), więc alert, który wróci, znowu daje alarm. Ponowne podpisanie stanu (co ~45 min) ani zmiana punktów nie dzwonią. Alarm oceniamy też przy powtórce bieżącej wiadomości (krok 4, „równa”), więc telefon, który wjechał w promień trwającego alertu, dzwoni przy najbliższym powtórzeniu w pętli. Listy są osobne dla każdego środka rejonu, więc ten sam kod z wiadomości ogólnopolskiej i z rejonowej daje dwa alarmy: to dwa różne komunikaty o różnym obszarze. Brak alertów oznacza brak alarmu. Kolejność: **najpierw alarm, potem zapis listy**. Awaria między nimi daje najwyżej powtórny alarm po restarcie, a odwrotna kolejność mogłaby zgubić alarm.
 - **ĆWICZENIA:** komunikat z wyraźną etykietą „ĆWICZENIA”, bez dźwięku i wibracji. Bit jest podpisany, więc nikt nie zamieni ćwiczeń w prawdziwy alarm ani odwrotnie.
 
 ### Strefa: 3 + 3 × `k` B
@@ -170,15 +171,15 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 1. Ramkę odrzucamy, gdy: ma < 5 B, wersja ≠ `1`, typ ≠ `1`, nr = `0`, liczba = `0`, nr > liczba, albo ramka inna niż ostatnia ma ≠ 136 B danych.
 2. Bufor składania: klucz `(wersja|typ, ID wiadomości, liczba ramek)`, w nim kawałek dla każdego nr (nowszy zastępuje starszy). Bufory bez nowej ramki przez 5 min usuwamy.
 3. Gdy są wszystkie nr `1..liczba`, sklejamy je i wołamy `verify()` (część bezpieczeństwa). Przy `invalid` albo `malformed` czyścimy bufor i czekamy na kolejne powtórzenie.
-4. Po `replayed` nic nie robimy (ten stan już jest). Po `verified` parsujemy treść. Błędna treść (sekcja „Treść typu 1”): wiadomość ignorujemy w całości, znacznik się nie zmienia. Poprawną treść porównujemy przez `(czas wydania, ID wiadomości)` ze **znacznikiem**, czyli najnowszą kiedykolwiek przyjętą wiadomością dla pary `(ID klucza, środek rejonu)`:
-   - **nowsza** (późniejszy czas wydania, a przy równym czasie wyższe ID wiadomości) albo brak znacznika: stan zastępuje bieżący, znacznik się przesuwa, alarm według sekcji „Zasięg alertów”;
-   - **równa** znacznikowi: to ta sama wiadomość, np. po restarcie aplikacji, gdy `seen` jest pusty. Nic nie robimy: stan jest już wczytany z pamięci trwałej, a jeśli wygasł (krok 5), zostaje wygasły. Bez alarmu;
+4. Po `verified` i po `replayed` parsujemy treść (`replayed` to wiadomość przyjęta już wcześniej, więc wychodzi „równa” albo „starsza”). Błędna treść (sekcja „Treść typu 1”): wiadomość ignorujemy w całości, znacznik się nie zmienia. Poprawną treść porównujemy przez `(czas wydania, ID wiadomości)` ze **znacznikiem**, czyli najnowszą kiedykolwiek przyjętą wiadomością dla pary `(ID klucza, środek rejonu)`:
+   - **nowsza** (późniejszy czas wydania, a przy równym czasie wyższe ID wiadomości) albo brak znacznika: stan zastępuje bieżący, znacznik się przesuwa, lista kodów, które już dały alarm, traci kody, których nie ma w nowym stanie, a alarm według sekcji „Zasięg alertów”;
+   - **równa** znacznikowi: to ta sama wiadomość, np. po restarcie aplikacji, gdy `seen` jest pusty. Stanu nie zmieniamy: jest już wczytany z pamięci trwałej, a jeśli wygasł (krok 5), zostaje wygasły. Jeśli stan nie wygasł, oceniamy tylko alarm (sekcja „Zasięg alertów”) z bieżącą pozycją telefonu. Alarm wymaga alertu, który jeszcze nie dzwonił, więc sama powtórka nie dzwoni drugi raz;
    - **starsza**: ignorujemy, bo to cofnięcie stanu (THREATS T13).
 
-   Znacznik i bieżący stan są zapisane trwale **razem, w jednym zapisie** (inaczej awaria między zapisami zostawi znacznik przed stanem i bieżąca wiadomość będzie ignorowana jako „równa”), więc przeżywają restart aplikacji. Znacznik zostaje też po wygaśnięciu stanu (krok 5). Aplikacja pokazuje czas wydania bieżącego stanu (np. „stan na 12:00”).
+   Znacznik, bieżący stan i lista alertów, które już dały alarm (sekcja „Zasięg alertów”), są zapisane trwale **razem, w jednym zapisie** (inaczej awaria między zapisami zostawi znacznik przed stanem i bieżąca wiadomość będzie ignorowana jako „równa”), więc przeżywają restart aplikacji. Znacznik zostaje też po wygaśnięciu stanu (krok 5). Aplikacja pokazuje czas wydania bieżącego stanu (np. „stan na 12:00”).
 
    API w `packages/protocol` (BHL-58): `compareToMarker(marker: { issuedAt, messageId } | undefined, received: { issuedAt, messageId }) → 'newer' | 'same' | 'older'`, gdzie `issuedAt` to sekundy unix jak w `VerifyResult`, a `messageId` pochodzi z nagłówka ramki. Składanie ramek i to porównanie to logika protokołu, więc ich testy (T9, T13) są w `packages/protocol`. Aplikacja tylko przechowuje znacznik i stan.
-5. Po końcu ważności stan rejonu wygasa: alerty i punkty przechodzą do historii.
+5. Po końcu ważności stan rejonu wygasa: alerty i punkty przechodzą do historii, a lista kodów, które już dały alarm, jest czyszczona. Znacznik zostaje.
 
 ## Czas nadania
 
@@ -241,7 +242,7 @@ API: `sign(header, content, { keyId, issuedAt, validMinutes }, secretKey) → tr
 5. `now > wydanie + ważność + 300 s` → `expired`
 6. `(ID klucza, ID wiadomości, wydanie)` jest już w `seen` → `replayed`; w przeciwnym razie trafia do `seen` i wynik to `verified`
 
-Statusy: `verified`, `expired`, `replayed`, `unknown_sender`, `invalid`, `malformed`. **Tylko `verified` może wywołać alarm.** Przy `replayed` treść jest prawdziwa, ale już była pokazana. `seen` (`Map<klucz, koniec ważności>`) należy do aplikacji, a `verify()` sam usuwa z niego wpisy, które już by dostały `expired`, więc mapa nie rośnie bez końca.
+Statusy: `verified`, `expired`, `replayed`, `unknown_sender`, `invalid`, `malformed`. **Alarm może wywołać tylko `verified` albo `replayed`** (podpis sprawdzony, a przy `replayed` treść już przyjęta). Pozostałe statusy nigdy. `replayed` dzwoni tylko przy alercie, który na tym telefonie jeszcze nie dał alarmu, np. gdy telefon wjechał w promień (sekcja „Zasięg alertów”), więc powtórka nie daje drugiego alarmu. `seen` (`Map<klucz, koniec ważności>`) należy do aplikacji, a `verify()` sam usuwa z niego wpisy, które już by dostały `expired`, więc mapa nie rośnie bez końca.
 
 ## Wektor testowy 1 (podpis)
 
