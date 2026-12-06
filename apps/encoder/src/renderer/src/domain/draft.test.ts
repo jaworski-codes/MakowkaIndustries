@@ -32,6 +32,15 @@ describe('parseDraft', () => {
   });
 });
 
+describe('parseDraft alert radius', () => {
+  it('keeps a radius from the list and falls back to 20 km otherwise', () => {
+    expect(parseDraft(JSON.stringify({ alertRadius: 127 })).alertRadius).toBe(127);
+    for (const bad of [7, 128, -1, 1.5, '127', null]) {
+      expect(parseDraft(JSON.stringify({ alertRadius: bad })).alertRadius).toBe(0);
+    }
+  });
+});
+
 describe('parseDraft points', () => {
   const point = (id: string, dx = 0) => ({ id, label: '', type: 1, dx, dy: 0, status: 'open', hours: 'allDay' });
 

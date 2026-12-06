@@ -5,12 +5,14 @@ import { alertText } from '../../domain/alerts';
 import { DEFAULT_REPEATS, estimate } from '../../domain/airtime';
 import { ExerciseToggle } from '../molecules/ExerciseToggle';
 import { SizeEstimate } from '../molecules/SizeEstimate';
+import { ALERT_RADII } from '../../domain/region';
 import { Button, IconButton } from '../atoms/Button';
+import { Segmented } from '../atoms/Field';
 import { AlertPicker } from './AlertPicker';
 import { SigningPanel } from './SigningPanel';
 
 export function AlertList() {
-  const { draft, setAlerts, setDrill } = useConsole();
+  const { draft, setAlerts, setDrill, setAlertRadius } = useConsole();
   const [picking, setPicking] = useState(false);
   const size = useMemo(() => estimate(draft), [draft]);
   const full = draft.alerts.length >= MAX_ALERTS;
@@ -42,6 +44,16 @@ export function AlertList() {
           Dodaj komunikat
         </Button>
         {full && <p className="field-hint">Najwyżej {MAX_ALERTS} komunikatów naraz. Usuń któryś, żeby dodać nowy.</p>}
+        <div className="field">
+          <span className="field-label">Zasięg komunikatów</span>
+          <Segmented
+            label="Zasięg komunikatów"
+            options={ALERT_RADII.map(({ r, label }) => ({ value: String(r), label }))}
+            value={String(draft.alertRadius)}
+            onChange={(v) => setAlertRadius(Number(v))}
+          />
+          <span className="field-hint">Koło wokół środka rejonu. Telefon poza nim pokaże komunikaty jako dotyczące innego obszaru.</span>
+        </div>
         <ExerciseToggle checked={draft.drill} onChange={setDrill} />
         <SizeEstimate estimate={size} repeats={DEFAULT_REPEATS} />
         <SigningPanel />
