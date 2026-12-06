@@ -1,78 +1,85 @@
 import type { LngLat } from '@maplibre/maplibre-react-native';
+import { fromOffset, type Hours, type PointStatus, type ReceivedState } from '@fala/protocol';
+import { senderName } from './trustedKeys';
 
-export type PointKind = 'water' | 'power' | 'medicine' | 'fuel' | 'shelter' | 'assembly';
+export type PointKind =
+  | 'water'
+  | 'generator'
+  | 'charging'
+  | 'pharmacy'
+  | 'shelter'
+  | 'fuel'
+  | 'food'
+  | 'medical'
+  | 'assembly'
+  | 'other';
+
+// SPEC "Typy punktów": index = type code; 0 and 10..255 are reserved and shown as "other".
+const kindsByType: PointKind[] = [
+  'other',
+  'water',
+  'generator',
+  'charging',
+  'pharmacy',
+  'shelter',
+  'fuel',
+  'food',
+  'medical',
+  'assembly',
+];
 
 export const pointKindLabels: Record<PointKind, string> = {
-  water: 'Woda pitna',
-  power: 'Prąd, agregat',
-  medicine: 'Leki',
+  water: 'Woda',
+  generator: 'Agregat',
+  charging: 'Ładowanie telefonów',
+  pharmacy: 'Apteka',
+  shelter: 'Schron',
   fuel: 'Paliwo',
-  shelter: 'Schronienie',
-  assembly: 'Punkt zborny',
+  food: 'Jedzenie',
+  medical: 'Punkt medyczny',
+  assembly: 'Punkt zbiórki',
+  other: 'Inny',
+};
+
+export const pointStatusLabels: Record<PointStatus, string> = {
+  open: 'Czynny',
+  limited: 'Ograniczony',
+  empty: 'Brak',
+  closed: 'Zamknięty',
 };
 
 export type MapPoint = {
   id: string;
   kind: PointKind;
-  name: string;
-  address: string;
   lngLat: LngLat;
-  availability: string;
-  note?: string;
+  status: PointStatus;
+  hours?: Hours;
   sender: string;
 };
 
-// MOCK: BHL-61
-export const mockPoints: MapPoint[] = [
-  {
-    id: 'p1',
-    kind: 'power',
-    name: 'Agregat',
-    address: 'ul. Czerwonego Krzyża 6',
-    lngLat: [21.0352, 52.2367],
-    availability: 'Do 22:00',
-    note: 'ładowanie telefonów',
-    sender: 'Sztab dzielnicy Śródmieście',
-  },
-  {
-    id: 'p2',
-    kind: 'water',
-    name: 'Beczkowóz',
-    address: 'ul. Solec 81',
-    lngLat: [21.0436, 52.2262],
-    availability: 'Od 18:00',
-    note: 'przynieś własne naczynia',
-    sender: 'Sztab dzielnicy Śródmieście',
-  },
-  {
-    id: 'p3',
-    kind: 'water',
-    name: 'Studnia oligoceńska',
-    address: 'ul. Ludna 2',
-    lngLat: [21.0395, 52.2318],
-    availability: 'Do 21:00',
-    sender: 'Sztab kryzysowy m.st. Warszawy',
-  },
-  {
-    id: 'p4',
-    kind: 'medicine',
-    name: 'Apteka dyżurna',
-    address: 'ul. Książęca 4',
-    lngLat: [21.0268, 52.2312],
-    availability: 'Od 19:00',
-    note: 'leki na receptę i insulina',
-    sender: 'Sztab kryzysowy m.st. Warszawy',
-  },
-  {
-    id: 'p5',
-    kind: 'fuel',
-    name: 'Stacja paliw',
-    address: 'Al. Jerozolimskie 32',
-    lngLat: [21.0158, 52.2318],
-    availability: 'Dostawa o 16:00',
-    note: 'limit 20 l',
-    sender: 'Sztab dzielnicy Śródmieście',
-  },
-];
+export function toMapPoints(received: ReceivedState): MapPoint[] {
+  const { center } = received.state;
+  return received.state.points.map((point, index) => {
+    const { lat, lon } = fromOffset(center, point.dx, point.dy);
+    return {
+      id: `${received.regionKey}:${received.messageId}:${index}`,
+      kind: kindsByType[point.type] ?? 'other',
+      lngLat: [lon, lat],
+      status: point.status,
+      hours: point.hours,
+      sender: senderName(received.keyId),
+    };
+  });
+}
+
+export function formatHours(hours: Hours | undefined): string | null {
+  if (!hours) return null;
+  if (hours === 'allDay') return 'całą dobę';
+  return `${formatSlot(hours.from)}–${formatSlot(hours.to)}`;
+}
+
+function formatSlot(slot: number): string {
+  return `${Math.floor(slot / 2)}:${slot % 2 ? '30' : '00'}`;
+}
 
 export const mapCenter: LngLat = [21.032, 52.2315];

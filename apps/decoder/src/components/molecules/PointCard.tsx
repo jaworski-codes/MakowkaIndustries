@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { MapPoint, pointKindLabels } from '../../data/points';
+import { MapPoint, formatHours, pointKindLabels, pointStatusLabels } from '../../data/points';
 import { colors, fontSizes, pointColors, radii, spacing } from '../../theme/tokens';
 import { Button } from '../atoms/Button';
 
@@ -12,6 +12,7 @@ type Props = {
 };
 
 export function PointCard({ point, distance, onNavigate, onOpenSchedule }: Props) {
+  const hours = formatHours(point.hours);
   return (
     <View style={styles.card} accessibilityRole="summary">
       <View style={styles.titleRow}>
@@ -19,17 +20,14 @@ export function PointCard({ point, distance, onNavigate, onOpenSchedule }: Props
           <View style={styles.badgeCore} />
         </View>
         <View style={styles.titleText}>
-          <Text style={styles.kind}>{pointKindLabels[point.kind]}</Text>
-          <Text style={styles.title}>
-            {point.name}, {point.address}
-          </Text>
+          <Text style={styles.title}>{pointKindLabels[point.kind]}</Text>
         </View>
       </View>
 
       <View style={styles.details}>
-        <Row label="Dostępne">
-          <Text style={styles.valueStrong}>{point.availability}</Text>
-          {point.note && <Text style={styles.valueMuted}> {point.note}</Text>}
+        <Row label="Status">
+          <Text style={styles.valueStrong}>{pointStatusLabels[point.status]}</Text>
+          {hours && <Text style={styles.value}>, {hours}</Text>}
         </Row>
         <Row label="Odległość">
           <Text style={distance ? styles.value : styles.valueMuted}>{distance ?? 'brak pozycji GPS'}</Text>
@@ -68,7 +66,7 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     gap: spacing.m,
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   badge: {
     width: 46,
@@ -86,10 +84,6 @@ const styles = StyleSheet.create({
   titleText: {
     flex: 1,
     gap: 2,
-  },
-  kind: {
-    fontSize: fontSizes.small,
-    color: colors.textSecondary,
   },
   title: {
     fontSize: fontSizes.headline,

@@ -14,11 +14,15 @@ export const colors = {
 
 export const pointColors = {
   water: '#4B96F3',
-  power: '#10BDFF',
-  medicine: '#F88181',
-  fuel: '#909CE1',
+  generator: '#10BDFF',
+  charging: '#13B5C7',
+  pharmacy: '#F88181',
   shelter: '#7B9EB0',
+  fuel: '#909CE1',
+  food: '#FF9E67',
+  medical: '#F88181',
   assembly: '#4DB546',
+  other: '#94A3AE',
   danger: '#EA4335',
 } as const;
 

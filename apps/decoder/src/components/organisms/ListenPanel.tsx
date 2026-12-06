@@ -1,12 +1,20 @@
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { FrameListener, listen } from '../../audio/listen';
 import { useMicrophone } from '../../hooks/useMicrophone';
 import { spacing } from '../../theme/tokens';
 import { ListenButton } from '../molecules/ListenButton';
 import { MicrophoneNotice } from '../molecules/MicrophoneNotice';
 
-export function ListenPanel() {
+type Props = {
+  onFrame: FrameListener;
+};
+
+export function ListenPanel({ onFrame }: Props) {
   const mic = useMicrophone();
   const listening = mic.status === 'listening';
+
+  useEffect(() => (listening ? listen(onFrame) : undefined), [listening, onFrame]);
 
   if (mic.status === 'denied' || mic.status === 'error') {
     return (

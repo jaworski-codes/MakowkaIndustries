@@ -1,5 +1,29 @@
+import { ScrollView, StyleSheet } from 'react-native';
+import type { HistoryEntry } from '../../hooks/useRegionStates';
+import { spacing } from '../../theme/tokens';
 import { EmptyState } from '../molecules/EmptyState';
+import { HistoryItem } from '../molecules/HistoryItem';
 
-export function HistoryScreen() {
-  return <EmptyState title="Historia" description="Tu będą aktualne i nieaktualne komunikaty." />;
+type Props = {
+  history: HistoryEntry[];
+};
+
+export function HistoryScreen({ history }: Props) {
+  if (history.length === 0) {
+    return <EmptyState title="Historia" description="Tu pojawią się zakończone alerty i wygasłe stany rejonów." />;
+  }
+  return (
+    <ScrollView contentContainerStyle={styles.list}>
+      {history.map((entry) => (
+        <HistoryItem key={entry.id} entry={entry} />
+      ))}
+    </ScrollView>
+  );
 }
+
+const styles = StyleSheet.create({
+  list: {
+    gap: spacing.s,
+    padding: spacing.m,
+  },
+});

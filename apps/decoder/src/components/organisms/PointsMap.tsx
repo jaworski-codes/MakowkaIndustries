@@ -1,7 +1,7 @@
 import { ReactNode, useMemo, useRef, useState } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Camera, GeoJSONSource, Layer, Map, UserLocation, ViewAnnotation } from '@maplibre/maplibre-react-native';
-import { MapPoint, mapCenter } from '../../data/points';
+import { MapPoint, mapCenter, pointKindLabels } from '../../data/points';
 import { useMapTilesUrl } from '../../hooks/useMapTilesUrl';
 import { useUserPosition } from '../../hooks/useUserPosition';
 import { buildMapStyle } from '../../theme/mapStyle';
@@ -82,7 +82,7 @@ export function PointsMap({ points, onOpenSchedule, overlay }: Props) {
             anchor="bottom"
             onPress={() => select(point.id)}
           >
-            <View pointerEvents="none" accessibilityLabel={`${point.name}, ${point.address}`}>
+            <View pointerEvents="none" accessibilityLabel={pointKindLabels[point.kind]}>
               <PointPin color={pointColors[point.kind]} selected={point.id === selectedId} />
             </View>
           </ViewAnnotation>
