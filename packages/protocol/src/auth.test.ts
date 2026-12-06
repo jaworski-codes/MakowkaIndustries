@@ -76,7 +76,7 @@ describe('attacks (THREATS.md)', () => {
     expect(status(V.body, V.header, V.issuedAt + 3600 + 301)).toBe('expired');
   });
 
-  it('T4 replay within validity → replayed, never a second alarm', () => {
+  it('T4 replay within validity → replayed, not shown twice', () => {
     const seen = new Map<string, number>();
     expect(status(V.body, V.header, V.issuedAt, trusted, seen)).toBe('verified');
     expect(status(V.body, V.header, V.issuedAt + 60, trusted, seen)).toBe('replayed');
