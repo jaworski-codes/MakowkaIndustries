@@ -22,7 +22,7 @@ ID klucza (1 B) | czas wydania (3 B) | ważność (1 B) | podpis BLS12-381 (48 B
 
 - Nadawca podpisuje kluczem prywatnym: nagłówek (wersja, typ, ID wiadomości), treść i pierwsze 5 B stopki.
 - Telefon ma wbudowaną listę kluczy publicznych zaufanych nadawców i sprawdza podpis, czas i to, czy już widział ten komunikat.
-- Alarm wywołuje **tylko** status `verified`. Każdy inny wynik jest wyraźnie oznaczony i nigdy nie wygląda jak alarm.
+- Alarm może wywołać **tylko** status `verified` albo `replayed`, i to tylko przy alercie, który na tym telefonie jeszcze nie dzwonił (SPEC, „Zasięg alertów”). Każdy inny wynik jest wyraźnie oznaczony i nigdy nie wygląda jak alarm.
 
 ## 3. Wybór schematu podpisu
 
@@ -116,7 +116,7 @@ Silnik składa komplet ramek i woła `verify(header, body, trustedKeys, now, see
 | 3 | podpis | `invalid` | jedyne drogie sprawdzenie; do kroku 4 dochodzą tylko bajty autentyczne |
 | 4 | czas wydania nie jest dalej niż 5 min w przyszłości | `invalid` | patrz niżej |
 | 5 | komunikat nie wygasł (z tolerancją 5 min) | `expired` | czas sprawdzamy dopiero po podpisie, bo niepodpisanemu czasowi nie można ufać |
-| 6 | komunikatu nie ma jeszcze w `seen` | `replayed` | powtórka jest autentyczna, ale nie może wywołać drugiego alarmu |
+| 6 | komunikatu nie ma jeszcze w `seen` | `replayed` | powtórka jest autentyczna, ale nie może wywołać drugiego alarmu dla tego samego alertu |
 
 **`verify()` nigdy nie rzuca wyjątku.** Na wejściu jest wszystko, co usłyszał mikrofon: szum, ucięte ramki, uszkodzone punkty krzywej. Wyjątek wywaliłby nasłuch, a status błędu da się pokazać. Nawet zepsute kodowanie podpisu, które biblioteka zgłasza wyjątkiem, zamieniamy na `invalid`.
 
@@ -129,7 +129,7 @@ Silnik składa komplet ramek i woła `verify(header, body, trustedKeys, now, see
 | Status | Znaczenie | Co pokazuje aplikacja |
 |---|---|---|
 | `verified` | podpis poprawny, czas w oknie, pierwszy raz | komunikat jako prawdziwy, alarm dozwolony |
-| `replayed` | jak `verified`, ale już pokazany | bez nowego alarmu |
+| `replayed` | jak `verified`, ale już pokazany | alarm tylko dla alertu, który na tym telefonie jeszcze nie dzwonił (np. wjazd w promień) |
 | `expired` | prawdziwy, ale nieaktualny | historia, bez alarmu |
 | `unknown_sender` | podpisany kluczem spoza listy | „niezweryfikowany”, bez alarmu |
 | `invalid` | podróbka, zmiana po drodze albo czas z przyszłości | „niezweryfikowany”, bez alarmu |
@@ -208,3 +208,4 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 | BHL-60, review #10 | `sign()` odrzuca pola spoza zakresu; wymóg unikalnego ID na klucz i minutę | PR #9, PR #10 |
 | BHL-60 | Pomiar weryfikacji na iPhonie pominięty | Linear BHL-60 |
 | BHL-72 | Przegląd reguł STAN z BHL-58: nowe ataki T13–T15, znacznik najnowszego stanu trwały po wygaśnięciu i restarcie, jeden licznik ID na klucz | THREATS.md, PR #12 |
+| BHL-72, review #16 i #39 | Alarm tylko przy alercie, który na telefonie jeszcze nie dzwonił (lista kodów zapisana ze znacznikiem); alarm oceniany też przy powtórce, więc `replayed` może dzwonić; najpierw alarm, potem zapis listy | PR #39 |

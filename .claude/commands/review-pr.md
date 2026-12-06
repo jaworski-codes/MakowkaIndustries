@@ -27,7 +27,7 @@ You review PR #$ARGUMENTS. You did not write it. You do not edit code, push, app
 **Security (§7, hard rules):**
 - No private keys or key files in the diff, and key files are covered by `.gitignore`.
 - The signature covers every frame field except the signature itself and the frame numbers.
-- A message with any status other than `verified` (see the status list in SPEC.md) never looks like an alarm: no alarm colour, sound or vibration.
+- Only `verified` or `replayed` may alarm, and only per the alarm rule in SPEC.md ("Zasięg alertów"). Any other status never looks like an alarm: no alarm colour, sound or vibration.
 - `packages/protocol` returns an error status on garbage or truncated bytes and never throws.
 - Every MVP attack in THREATS.md touched by this PR has a test.
 
