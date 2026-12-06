@@ -43,6 +43,7 @@ ul { list-style: none; margin: 0; padding: 0; }
   margin-left: auto; height: 32px; padding: 0 12px; display: flex; align-items: center; border-radius: 9px;
   border: 1px solid var(--s-safe); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
 }
+.on-air.forged { border-color: var(--s-danger); color: var(--s-danger); }
 
 .console { flex: 1; min-height: 0; display: flex; }
 
