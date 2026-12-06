@@ -16,3 +16,13 @@ export function estimate(state: RegionState): Estimate {
   const seconds = FRAME_FIXED_S * frames.length + SECONDS_PER_BYTE * airBytes + FRAME_GAP_S * (frames.length - 1);
   return { contentBytes: content.length, airBytes, frames: frames.length, seconds: Math.round(seconds * 10) / 10 };
 }
+
+/** False when the state does not fit in the 15 frames a message may have. */
+export function fitsOnAir(state: RegionState): boolean {
+  try {
+    estimate(state);
+    return true;
+  } catch {
+    return false;
+  }
+}

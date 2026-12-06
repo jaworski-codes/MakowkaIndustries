@@ -31,3 +31,20 @@ describe('parseDraft', () => {
     expect(() => estimate(draft)).not.toThrow();
   });
 });
+
+describe('parseDraft points', () => {
+  const point = (id: string, dx = 0) => ({ id, label: '', type: 1, dx, dy: 0, status: 'open', hours: 'allDay' });
+
+  it('keeps valid points and drops broken or duplicate ones', () => {
+    const raw = JSON.stringify({ alerts: [], points: [point('a'), point('a', 10), { id: 'b', type: 99 }, point('c', 20)] });
+    expect(parseDraft(raw).points.map((p) => p.id)).toEqual(['a', 'c']);
+  });
+
+  it('stops before the state no longer fits in 15 frames', () => {
+    const raw = JSON.stringify({ alerts: [], points: Array.from({ length: 600 }, (_, i) => point(String(i), (i % 400) * 10)) });
+    const draft = parseDraft(raw);
+    expect(draft.points.length).toBeGreaterThan(0);
+    expect(draft.points.length).toBeLessThan(600);
+    expect(() => estimate(draft)).not.toThrow();
+  });
+});
