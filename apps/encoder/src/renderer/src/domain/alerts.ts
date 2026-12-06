@@ -39,3 +39,35 @@ export const ALERTS: Alert[] = [
 
 export const alertText = (code: number) =>
   ALERTS.find((a) => a.code === code)?.text ?? `0x${code.toString(16).padStart(4, '0').toUpperCase()}`;
+
+/** Console-only colour of a topic, from the shared severity tokens. */
+export type Tone = 'danger' | 'warning' | 'stayHome' | 'neutral';
+
+// UI-only topic names: SPEC says the high byte of a code means nothing to the protocol.
+const TOPICS: Record<number, { name: string; tone: Tone }> = {
+  0x01: { name: 'Ogólne', tone: 'neutral' },
+  0x02: { name: 'Zostań w ukryciu', tone: 'stayHome' },
+  0x03: { name: 'Ewakuacja', tone: 'danger' },
+  0x04: { name: 'Powódź', tone: 'warning' },
+  0x05: { name: 'Pożar', tone: 'warning' },
+  0x06: { name: 'Skażenie', tone: 'danger' },
+  0x07: { name: 'Pogoda', tone: 'warning' },
+  0x08: { name: 'Prąd, woda, łączność', tone: 'neutral' },
+  0x09: { name: 'Szpitale', tone: 'neutral' },
+  0x0a: { name: 'Inne', tone: 'neutral' },
+};
+const CODE_TOPICS: Record<number, { name: string; tone: Tone }> = { 0x0a01: { name: 'Alarm', tone: 'danger' } };
+
+export const topicOf = (code: number) => CODE_TOPICS[code] ?? TOPICS[code >> 8] ?? { name: 'Inne', tone: 'neutral' as Tone };
+export const toneOf = (code: number): Tone => topicOf(code).tone;
+
+export function groupByTopic(alerts: Alert[]): { name: string; tone: Tone; alerts: Alert[] }[] {
+  const groups = new Map<string, { name: string; tone: Tone; alerts: Alert[] }>();
+  for (const a of alerts) {
+    const { name, tone } = topicOf(a.code);
+    const group = groups.get(name) ?? { name, tone, alerts: [] };
+    group.alerts.push(a);
+    groups.set(name, group);
+  }
+  return [...groups.values()];
+}
