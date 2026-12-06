@@ -7,6 +7,7 @@ type ConsoleState = {
   draft: ConsoleDraft;
   setAlerts: (codes: number[]) => void;
   setDrill: (on: boolean) => void;
+  setAlertRadius: (r: number) => void;
   upsertPoint: (p: ConsolePoint) => void;
   removePoint: (id: string) => void;
 };
@@ -33,6 +34,7 @@ export function ConsoleProvider({ children }: { children: ReactNode }) {
       draft,
       setAlerts: (alerts) => setDraft((d) => ({ ...d, alerts })),
       setDrill: (drill) => setDraft((d) => ({ ...d, drill })),
+      setAlertRadius: (alertRadius) => setDraft((d) => ({ ...d, alertRadius })),
       upsertPoint: (p) =>
         setDraft((d) => ({
           ...d,
