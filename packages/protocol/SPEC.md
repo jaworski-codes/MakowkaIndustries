@@ -72,7 +72,7 @@ Odległość telefonu od środka: po kole wielkim (haversine, promień Ziemi 637
 **Alarm** (kolor, dźwięk, wibracja) włącza się **wtedy i tylko wtedy**, gdy:
 
 ```
-verified  ∧  ¬ĆWICZENIA  ∧  nowy alert  ∧  ( pozycja w promieniu  ∨  (brak pozycji ∧ R = 0) )
+(verified ∨ replayed)  ∧  ¬ĆWICZENIA  ∧  nowy alert  ∧  ( pozycja w promieniu  ∨  (brak pozycji ∧ R = 0) )
 ```
 
 W każdym innym przypadku komunikat jest pokazany bez alarmu. Objaśnienia:
@@ -172,7 +172,7 @@ Kody tylko dopisujemy, nigdy nie używamy ponownie. Starszy bajt grupuje tematyc
 2. Bufor składania: klucz `(wersja|typ, ID wiadomości, liczba ramek)`, w nim kawałek dla każdego nr (nowszy zastępuje starszy). Bufory bez nowej ramki przez 5 min usuwamy.
 3. Gdy są wszystkie nr `1..liczba`, sklejamy je i wołamy `verify()` (część bezpieczeństwa). Przy `invalid` albo `malformed` czyścimy bufor i czekamy na kolejne powtórzenie.
 4. Po `verified` i po `replayed` parsujemy treść (`replayed` to wiadomość przyjęta już wcześniej, więc wychodzi „równa” albo „starsza”). Błędna treść (sekcja „Treść typu 1”): wiadomość ignorujemy w całości, znacznik się nie zmienia. Poprawną treść porównujemy przez `(czas wydania, ID wiadomości)` ze **znacznikiem**, czyli najnowszą kiedykolwiek przyjętą wiadomością dla pary `(ID klucza, środek rejonu)`:
-   - **nowsza** (późniejszy czas wydania, a przy równym czasie wyższe ID wiadomości) albo brak znacznika: stan zastępuje bieżący, znacznik się przesuwa, alarm według sekcji „Zasięg alertów”;
+   - **nowsza** (późniejszy czas wydania, a przy równym czasie wyższe ID wiadomości) albo brak znacznika: stan zastępuje bieżący, znacznik się przesuwa, lista kodów, które już dały alarm, traci kody, których nie ma w nowym stanie, a alarm według sekcji „Zasięg alertów”;
    - **równa** znacznikowi: to ta sama wiadomość, np. po restarcie aplikacji, gdy `seen` jest pusty. Stanu nie zmieniamy: jest już wczytany z pamięci trwałej, a jeśli wygasł (krok 5), zostaje wygasły. Jeśli stan nie wygasł, oceniamy tylko alarm (sekcja „Zasięg alertów”) z bieżącą pozycją telefonu. Alarm wymaga alertu, który jeszcze nie dzwonił, więc sama powtórka nie dzwoni drugi raz;
    - **starsza**: ignorujemy, bo to cofnięcie stanu (THREATS T13).
 
@@ -242,7 +242,7 @@ API: `sign(header, content, { keyId, issuedAt, validMinutes }, secretKey) → tr
 5. `now > wydanie + ważność + 300 s` → `expired`
 6. `(ID klucza, ID wiadomości, wydanie)` jest już w `seen` → `replayed`; w przeciwnym razie trafia do `seen` i wynik to `verified`
 
-Statusy: `verified`, `expired`, `replayed`, `unknown_sender`, `invalid`, `malformed`. **Tylko `verified` może wywołać alarm.** Przy `replayed` treść jest prawdziwa, ale już była pokazana. `seen` (`Map<klucz, koniec ważności>`) należy do aplikacji, a `verify()` sam usuwa z niego wpisy, które już by dostały `expired`, więc mapa nie rośnie bez końca.
+Statusy: `verified`, `expired`, `replayed`, `unknown_sender`, `invalid`, `malformed`. **Alarm może wywołać tylko `verified` albo `replayed`** (podpis sprawdzony, a przy `replayed` treść już przyjęta). Pozostałe statusy nigdy. `replayed` dzwoni tylko przy alercie, który na tym telefonie jeszcze nie dał alarmu, np. gdy telefon wjechał w promień (sekcja „Zasięg alertów”), więc powtórka nie daje drugiego alarmu. `seen` (`Map<klucz, koniec ważności>`) należy do aplikacji, a `verify()` sam usuwa z niego wpisy, które już by dostały `expired`, więc mapa nie rośnie bez końca.
 
 ## Wektor testowy 1 (podpis)
 

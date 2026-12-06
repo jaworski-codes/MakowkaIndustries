@@ -116,7 +116,7 @@ Silnik składa komplet ramek i woła `verify(header, body, trustedKeys, now, see
 | 3 | podpis | `invalid` | jedyne drogie sprawdzenie; do kroku 4 dochodzą tylko bajty autentyczne |
 | 4 | czas wydania nie jest dalej niż 5 min w przyszłości | `invalid` | patrz niżej |
 | 5 | komunikat nie wygasł (z tolerancją 5 min) | `expired` | czas sprawdzamy dopiero po podpisie, bo niepodpisanemu czasowi nie można ufać |
-| 6 | komunikatu nie ma jeszcze w `seen` | `replayed` | powtórka jest autentyczna, ale nie może wywołać drugiego alarmu |
+| 6 | komunikatu nie ma jeszcze w `seen` | `replayed` | powtórka jest autentyczna, ale nie może wywołać drugiego alarmu dla tego samego alertu |
 
 **`verify()` nigdy nie rzuca wyjątku.** Na wejściu jest wszystko, co usłyszał mikrofon: szum, ucięte ramki, uszkodzone punkty krzywej. Wyjątek wywaliłby nasłuch, a status błędu da się pokazać. Nawet zepsute kodowanie podpisu, które biblioteka zgłasza wyjątkiem, zamieniamy na `invalid`.
 
@@ -129,7 +129,7 @@ Silnik składa komplet ramek i woła `verify(header, body, trustedKeys, now, see
 | Status | Znaczenie | Co pokazuje aplikacja |
 |---|---|---|
 | `verified` | podpis poprawny, czas w oknie, pierwszy raz | komunikat jako prawdziwy, alarm dozwolony |
-| `replayed` | jak `verified`, ale już pokazany | bez nowego alarmu |
+| `replayed` | jak `verified`, ale już pokazany | alarm tylko dla alertu, który na tym telefonie jeszcze nie dzwonił (np. wjazd w promień) |
 | `expired` | prawdziwy, ale nieaktualny | historia, bez alarmu |
 | `unknown_sender` | podpisany kluczem spoza listy | „niezweryfikowany”, bez alarmu |
 | `invalid` | podróbka, zmiana po drodze albo czas z przyszłości | „niezweryfikowany”, bez alarmu |
