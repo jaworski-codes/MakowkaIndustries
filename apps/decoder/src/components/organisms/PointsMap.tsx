@@ -13,11 +13,10 @@ import { PointCard } from '../molecules/PointCard';
 
 type Props = {
   points: MapPoint[];
-  onOpenSchedule: () => void;
   overlay?: ReactNode;
 };
 
-export function PointsMap({ points, onOpenSchedule, overlay }: Props) {
+export function PointsMap({ points, overlay }: Props) {
   const tiles = useMapTilesUrl();
   const position = useUserPosition();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -118,7 +117,6 @@ export function PointsMap({ points, onOpenSchedule, overlay }: Props) {
             point={selected}
             distance={distance}
             onNavigate={() => navigate(selected)}
-            onOpenSchedule={onOpenSchedule}
           />
         </View>
       )}

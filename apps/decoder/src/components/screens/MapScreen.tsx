@@ -14,16 +14,14 @@ type Props = {
   unverifiedAt: string | null;
   onDismissUnverified: () => void;
   onFrame: FrameListener;
-  onOpenSchedule: () => void;
 };
 
-export function MapScreen({ regions, unverifiedAt, onDismissUnverified, onFrame, onOpenSchedule }: Props) {
+export function MapScreen({ regions, unverifiedAt, onDismissUnverified, onFrame }: Props) {
   const points = useMemo(() => regions.flatMap(toMapPoints), [regions]);
 
   return (
     <PointsMap
       points={points}
-      onOpenSchedule={onOpenSchedule}
       overlay={
         <>
           <View style={styles.alerts} pointerEvents="box-none">

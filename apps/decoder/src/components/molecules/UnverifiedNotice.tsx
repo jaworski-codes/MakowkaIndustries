@@ -1,6 +1,5 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, fontSizes, radii, spacing } from '../../theme/tokens';
-import { Button } from '../atoms/Button';
 
 type Props = {
   receivedAt: string;
@@ -11,12 +10,14 @@ export function UnverifiedNotice({ receivedAt, onDismiss }: Props) {
   return (
     <View style={styles.card}>
       <View style={styles.text}>
-        <Text style={styles.title}>
-          Odebrano niezweryfikowany komunikat <Text style={styles.time}>· {receivedAt}</Text>
+        <Text style={styles.title}>Odebrano niezweryfikowany komunikat</Text>
+        <Text style={styles.description}>
+          {receivedAt} · Nie udało się potwierdzić nadawcy. Treść nie jest pokazywana.
         </Text>
-        <Text style={styles.description}>Nie udało się potwierdzić nadawcy. Treść nie jest pokazywana.</Text>
       </View>
-      <Button label="Ukryj" variant="secondary" onPress={onDismiss} />
+      <Pressable accessibilityRole="button" onPress={onDismiss} hitSlop={12} style={styles.dismiss}>
+        <Text style={styles.dismissLabel}>Ukryj</Text>
+      </Pressable>
     </View>
   );
 }
@@ -24,9 +25,10 @@ export function UnverifiedNotice({ receivedAt, onDismiss }: Props) {
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: spacing.m,
-    padding: spacing.m,
+    paddingVertical: spacing.s + 2,
+    paddingHorizontal: spacing.m,
     borderRadius: radii.card,
     borderWidth: 1,
     borderColor: colors.border,
@@ -41,13 +43,17 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.textMuted,
   },
-  time: {
-    fontWeight: '400',
-    color: colors.textSecondary,
-  },
   description: {
     fontSize: fontSizes.caption,
     lineHeight: 16,
+    color: colors.textSecondary,
+  },
+  dismiss: {
+    paddingTop: 1,
+  },
+  dismissLabel: {
+    fontSize: fontSizes.caption,
+    fontWeight: '600',
     color: colors.textSecondary,
   },
 });
