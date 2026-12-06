@@ -14,6 +14,7 @@ export type Microphone = {
 };
 
 const silenceDb = -60;
+const recordAudio = __DEV__;
 const loudDb = -10;
 
 export function useMicrophone(): Microphone {
@@ -37,7 +38,7 @@ export function useMicrophone(): Microphone {
         setStatus('denied');
         return;
       }
-      await Mic.start();
+      await Mic.start(recordAudio);
       setStatus('listening');
     })().catch(() => setStatus('error'));
   }, []);
