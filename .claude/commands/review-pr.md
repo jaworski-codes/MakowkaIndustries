@@ -21,7 +21,7 @@ You review PR #$ARGUMENTS. You did not write it. You do not edit code, push, app
 
 **Contract (§7):**
 - A change to `packages/protocol/SPEC.md` or to the signed fields is in a separate `[PROTO]` PR, not mixed with a feature.
-- It is approved by the owner of the changed part: Łukasz for security (footer, signed fields, `verify()` statuses), Karol for frames and type payloads (`PODZIAL.md`). Encoder/decoder people are tagged; their approval does not block.
+- It is approved by the owner of the changed part: Łukasz for security (footer, signed fields, `verify()` statuses), Karol for frames and type payloads. Encoder/decoder people are tagged; their approval does not block.
 - Code matches SPEC.md byte for byte (offsets, sizes, endianness, signed data). Test vectors from SPEC are used in tests.
 
 **Security (§7, hard rules):**
