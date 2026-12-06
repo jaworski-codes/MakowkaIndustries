@@ -4,6 +4,7 @@ import { DEFAULT_REPEATS, estimate } from '../../domain/airtime';
 import { PointRow } from '../molecules/PointRow';
 import { SizeEstimate } from '../molecules/SizeEstimate';
 import { Badge } from '../atoms/Field';
+import { SigningPanel } from './SigningPanel';
 
 export function PointList({ onSelect }: { onSelect: (id: string) => void }) {
   const { draft } = useConsole();
@@ -26,6 +27,7 @@ export function PointList({ onSelect }: { onSelect: (id: string) => void }) {
           </ul>
         )}
         <SizeEstimate estimate={size} repeats={DEFAULT_REPEATS} />
+        <SigningPanel />
       </div>
     </aside>
   );

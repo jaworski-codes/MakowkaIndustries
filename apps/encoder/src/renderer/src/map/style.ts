@@ -13,6 +13,9 @@ const flavor: Flavor = {
   buildings: '#1F2A32',
 };
 
+// Streets and street names only: shop/restaurant icons, house numbers, road shields and one-way arrows hide the pins.
+const HIDDEN_LAYERS = new Set(['pois', 'address_label', 'roads_shields', 'roads_oneway']);
+
 export function buildStyle(): StyleSpecification {
   return {
     version: 8,
@@ -25,7 +28,7 @@ export function buildStyle(): StyleSpecification {
         attribution: '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>',
       },
     },
-    layers: layers('protomaps', flavor, { lang: 'pl' }),
+    layers: layers('protomaps', flavor, { lang: 'pl' }).filter((l) => !HIDDEN_LAYERS.has(l.id)),
   } as StyleSpecification;
 }
 
