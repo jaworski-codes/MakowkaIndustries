@@ -234,7 +234,7 @@ API: `sign(header, content, { keyId, issuedAt, validMinutes }, secretKey) → tr
 5. `now > wydanie + ważność + 300 s` → `expired`
 6. `(ID klucza, ID wiadomości, wydanie)` jest już w `seen` → `replayed`; w przeciwnym razie trafia do `seen` i wynik to `verified`
 
-Statusy: `verified`, `expired`, `replayed`, `unknown_sender`, `invalid`, `malformed`. **Jako prawdziwy komunikat (plakietka „zweryfikowano”) aplikacja pokazuje tylko `verified`.** Treści z pozostałymi statusami aplikacja nie pokazuje (`verify()` jej nie zwraca). Przy `unknown_sender` i `invalid` pokazuje tylko informację „odebrano niezweryfikowany komunikat”. `replayed` to powtórka już pokazanej wiadomości, więc aplikacja nie dodaje jej drugi raz. `seen` (`Map<klucz, koniec ważności>`) należy do aplikacji, a `verify()` sam usuwa z niego wpisy, które już by dostały `expired`, więc mapa nie rośnie bez końca.
+Statusy: `verified`, `expired`, `replayed`, `unknown_sender`, `invalid`, `malformed`. **Jako prawdziwy komunikat (plakietka „zweryfikowano”) aplikacja pokazuje tylko `verified`.** Treści z pozostałymi statusami aplikacja nie pokazuje: `verify()` zwraca ją poza `verified` tylko przy `replayed`, którą aplikacja pomija (krok 4). Przy `unknown_sender` i `invalid` pokazuje tylko informację „odebrano niezweryfikowany komunikat”. `replayed` to powtórka już pokazanej wiadomości, więc aplikacja nie dodaje jej drugi raz. `seen` (`Map<klucz, koniec ważności>`) należy do aplikacji, a `verify()` sam usuwa z niego wpisy, które już by dostały `expired`, więc mapa nie rośnie bez końca.
 
 ## Wektor testowy 1 (podpis)
 

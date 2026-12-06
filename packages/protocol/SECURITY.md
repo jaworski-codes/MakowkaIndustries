@@ -135,7 +135,7 @@ Silnik składa komplet ramek i woła `verify(header, body, trustedKeys, now, see
 | `invalid` | podróbka, zmiana po drodze albo czas z przyszłości | „odebrano niezweryfikowany komunikat”, bez treści |
 | `malformed` | śmieci, zły format | nic albo log |
 
-Reguła z CLAUDE.md: treść bez `verified` nigdy nie trafia do UI, nawet z ostrzeżeniem, bo podróbka z ostrzeżeniem nadal niesie treść atakującego. `verify()` i tak zwraca treść tylko przy `verified` i `replayed`. Sam fakt odebrania niezweryfikowanego komunikatu aplikacja pokazuje neutralnie (bez koloru i ikon alertu), żeby użytkownik wiedział, że ktoś nadaje coś niepodpisanego. Atakujący może tym zasypywać ekran, więc to jedna informacja, a nie lista.
+Reguła z CLAUDE.md: treść bez `verified` nigdy nie trafia do UI, nawet z ostrzeżeniem, bo podróbka z ostrzeżeniem nadal niesie treść atakującego. `verify()` i tak zwraca treść tylko przy `verified` i `replayed`. Sam fakt odebrania niezweryfikowanego komunikatu aplikacja pokazuje neutralnie (bez koloru i ikon alertu), żeby użytkownik wiedział, że ktoś nadaje coś niepodpisanego. Atakujący może tym zasypywać ekran, więc to jedna informacja z godziną ostatniego takiego odbioru, a nie lista. Znika 5 min po ostatnim niezweryfikowanym odbiorze (jak bufor składania). Informacja nie oskarża nadawcy o fałszerstwo, bo `invalid` dostaje też prawdziwy komunikat na telefonie z zegarem przesuniętym o ponad 5 min, a przekłamany bajt ID klucza daje `unknown_sender` (THREATS, „Zegar telefonu”). Dlatego brzmi „niezweryfikowany”, a nie „fałszywy”.
 
 ## 8. Powtórki (replay)
 
