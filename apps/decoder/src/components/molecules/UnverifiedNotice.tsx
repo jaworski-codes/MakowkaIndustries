@@ -12,7 +12,7 @@ export function UnverifiedNotice({ receivedAt, onDismiss }: Props) {
     <View style={styles.card}>
       <View style={styles.text}>
         <Text style={styles.title}>
-          Nieoficjalny komunikat <Text style={styles.time}>· {receivedAt}</Text>
+          Odebrano niezweryfikowany komunikat <Text style={styles.time}>· {receivedAt}</Text>
         </Text>
         <Text style={styles.description}>Nie udało się potwierdzić nadawcy. Treść nie jest pokazywana.</Text>
       </View>
