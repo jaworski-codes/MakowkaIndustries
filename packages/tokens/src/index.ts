@@ -15,6 +15,13 @@ export const colors = {
   focus: '#10BDFF',
 } as const;
 
+export const severityColors = {
+  danger: '#EA4335',
+  warning: '#FF9E67',
+  stayHome: '#13B5C7',
+  safe: '#4DB546',
+} as const;
+
 export const fonts = {
   display: "'Geologica', 'Onest', sans-serif",
   body: "'Onest', sans-serif",
@@ -80,7 +87,7 @@ export const iconPaths = {
 
 export type IconName = keyof typeof iconPaths;
 
-/** Point types in the order of their protocol codes (packages/protocol/SPEC.md, "Typy punktów"). */
+// Visual data only: point type codes belong to packages/protocol (CLAUDE.md §7).
 export type PointKind = 'water' | 'generator' | 'charging' | 'pharmacy' | 'shelter' | 'fuel' | 'food' | 'medical' | 'assembly';
 
 export const pointKinds: Record<PointKind, { label: string; color: string; icon: IconName }> = {
