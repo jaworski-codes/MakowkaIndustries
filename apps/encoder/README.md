@@ -1,146 +1,157 @@
-# Konsola nadawcy: jak działa i dlaczego tak
+# Fala Konsola: aplikacja nadawcy
 
-Ten dokument opisuje aplikację desktopową Fali, czyli konsolę, z której sztab kryzysowy nadaje stan rejonu. Gdyby coś się tu nie zgadzało z innymi plikami, wiążący jest `packages/protocol/SPEC.md` (format ramek, treść, reguły nadawania). Podpis i klucze uzasadnia `packages/protocol/SECURITY.md`, a ataki i testy wymienia `packages/protocol/THREATS.md`. Aplikacja mobilna (odbiornik) ma osobny dokument w `apps/decoder`.
+Konsola to aplikacja na laptopa, z której sztab kryzysowy mówi ludziom, co robić, gdy nie działa internet ani sieć komórkowa. Operator wybiera komunikaty („Zagrożenie powodziowe”, „Przegotuj wodę przed piciem”) i zaznacza na mapie punkty pomocy. Konsola podpisuje to kluczem sztabu i zamienia w dźwięk. Telefon z aplikacją Fala słyszy go z głośnika albo radia, sprawdza podpis i pokazuje komunikaty, także bez zasięgu.
 
-## 1. Problem
+![Ekran Komunikaty: słownik, komunikaty w rejonie, podgląd telefonu i panel nadawania](docs/komunikaty.png)
 
-Gdy padnie prąd albo sieć komórkowa, sztab nadal musi powiedzieć ludziom, co robić i gdzie jest woda albo schron. Fala nadaje to dźwiękiem: z laptopa przez dowolny głośnik albo radio do telefonu, który nie ma internetu. Konsola musi więc:
+Aplikacja mobilna (odbiornik) ma osobny dokument w `apps/decoder`. Format bajtów opisuje `packages/protocol/SPEC.md`, a podpis i klucze `packages/protocol/SECURITY.md`.
 
-- **działać bez internetu.** Mapa, kodowanie, podpis i dźwięk działają lokalnie na laptopie.
-- **dać się obsłużyć w stresie.** Operator wybiera gotowe komunikaty ze słownika i stawia punkty na mapie, zamiast pisać wolny tekst.
-- **nie wypuścić niczego bez podpisu.** Telefon pokazuje tylko komunikaty zweryfikowane kluczem nadawcy, więc konsola bez odblokowanego klucza nic nie nada.
-- **liczyć się z każdym bajtem.** Modem akustyczny nadaje kilkadziesiąt bajtów na sekundę, więc konsola pokazuje, ile potrwa nadanie, i nie pozwala przekroczyć limitu ramek.
+## Jak to działa
 
-## 2. Rozwiązanie w skrócie
-
-```
-operator → stan rejonu (komunikaty + punkty) → podpis kluczem → ramki → ggwave → głośnik
-```
-
-- Operator składa **jeden stan rejonu**: do 15 komunikatów ze słownika, zasięg, tryb ćwiczeń i punkty na mapie. Każda nowa wiadomość zastępuje na telefonie całą poprzednią (SPEC, „Nadawanie”).
-- Proces główny Electrona odszyfrowuje klucz hasłem, podpisuje stan, tnie go na ramki i zamienia na dźwięk. Okno aplikacji dostaje tylko gotowe próbki i podsumowanie, nigdy klucz.
-- Dźwięk gra okno aplikacji przez WebAudio: **„Nadaj 2×”** (dwa przebiegi i koniec) albo **„Nadawaj w pętli”** (do zatrzymania).
-
-## 3. Uruchomienie
-
-Z roota repo:
-
-```
-npm install                          # cały monorepo (Node 22+)
-npm run map:warsaw -w @fala/encoder  # mapa offline, raz, potrzebny internet
-node tools/keys/keygen.mts           # klucz demo do keys/demo.key.enc, hasło co najmniej 12 znaków
-npm run dev -w @fala/encoder         # konsola
+```mermaid
+flowchart LR
+  A[Operator wybiera<br/>komunikaty i punkty] --> B[Stan rejonu]
+  B --> C[Podpis<br/>kluczem sztabu]
+  C --> D[Ramki<br/>do 140 B]
+  D --> E[Dźwięk ggwave]
+  E --> F((Głośnik<br/>albo radio))
+  F --> G[Telefon: Słuchaj,<br/>weryfikacja, ekran]
 ```
 
-- `keygen` wypisuje klucz publiczny w hex. Ten klucz musi trafić na listę zaufanych kluczy w aplikacji mobilnej, inaczej telefon odrzuci komunikaty z konsoli (rozdział 10).
-- Inny plik klucza wskazuje zmienna `FALA_KEY_FILE`.
-- Bez mapy konsola działa, a zakładka Punkty pokazuje komendę, którą trzeba uruchomić.
-- `npm test -w @fala/encoder` uruchamia testy konsoli, a `npm run typecheck` sprawdza typy wszystkich paczek.
+- **Wszystko działa offline:** mapa, kodowanie, podpis i dźwięk liczą się na laptopie.
+- **Jedna wiadomość opisuje cały rejon.** Nowa wiadomość zastępuje na telefonie poprzednią w całości, więc odwołanie alertu to po prostu stan bez tego alertu.
+- **Każdy bajt kosztuje czas.** Modem akustyczny nadaje kilkadziesiąt bajtów na sekundę. Dlatego zamiast tekstu leci 2-bajtowy kod ze słownika, który telefon ma u siebie, a konsola na bieżąco pokazuje, ile potrwa nadanie.
 
-## 4. Ekrany
+## Szybki start
 
-### Komunikaty (ekran startowy)
+Z roota repo (Node 22+):
 
-| Część | Co robi | Dlaczego tak |
-|---|---|---|
-| Słownik | 33 komunikaty z SPEC w grupach (Ogólne, Ewakuacja, Powódź…), z wyszukiwarką | Komunikat to 2 B kodu zamiast zdania. Telefon ma ten sam słownik, więc tekst nie leci w eterze. Wolnego tekstu nie ma, bo kosztowałby kilkadziesiąt razy więcej czasu nadawania. |
-| Komunikaty w rejonie | Wybrane komunikaty w kolejności ważności, z przesuwaniem i usuwaniem, najwyżej 15 | Telefon pokazuje je w tej samej kolejności, najważniejszy na górze. Limit 15 wynika ze SPEC. |
-| Zasięg | 20 km, 52 km, 100 km, 200 km albo cała Polska | Telefon poza tym kołem pokaże komunikaty jako dotyczące innego obszaru. Pięć wartości zamiast suwaka, bo operator nie powinien liczyć kilometrów. |
-| Ćwiczenia | Przełącznik trybu ćwiczeń | Telefon oznacza taki stan plakietką „ĆWICZENIA”, więc można bezpiecznie testować na żywych ludziach. |
-| Rozmiar | Bajty, liczba ramek i czas nadania (dla 2 przebiegów) | Operator widzi koszt każdego komunikatu i punktu, zanim cokolwiek nada. |
-| Na telefonach | Podgląd ekranu telefonu | Plakietka „Zweryfikowano” pojawia się w podglądzie tylko podczas nadawania podpisanej wiadomości, tak jak na telefonie. |
-| Nadawanie | Hasło do klucza, przyciski nadawania, numer i ważność nadawanej wiadomości | Rozdziały 5 i 6. |
+```
+npm install
+npm run map:warsaw -w @fala/encoder   # mapa offline, raz, potrzebny internet
+node tools/keys/keygen.mts            # klucz sztabu do keys/demo.key.enc, hasło min. 12 znaków
+npm run dev -w @fala/encoder          # uruchamia konsolę
+```
+
+`keygen` wypisuje też klucz publiczny. Telefon musi go mieć na liście zaufanych, inaczej odrzuci komunikaty z konsoli (patrz [Gdy coś nie działa](#gdy-coś-nie-działa)). Inny plik klucza można wskazać zmienną `FALA_KEY_FILE`.
+
+## Pierwsze nadanie krok po kroku
+
+1. **Odblokuj klucz.** W panelu *Nadawanie* wpisz hasło do klucza. Bez tego konsola niczego nie podpisze ani nie nada.
+2. **Wybierz komunikaty.** Na zakładce *Komunikaty* kliknij pozycje w słowniku po lewej (jest wyszukiwarka). Trafiają na listę *Komunikaty w rejonie*, gdzie strzałkami ustawiasz kolejność: najważniejszy na górze, najwyżej 15.
+3. **Ustaw zasięg i tryb.** Wybierz zasięg (20 km, 52 km, 100 km, 200 km albo cała Polska). Na próbę włącz *Tryb ćwiczeń*: telefony oznaczą wszystko plakietką „ĆWICZENIA”.
+4. **Dodaj punkty pomocy (opcjonalnie).** Na zakładce *Punkty* przeciągnij pinezkę na mapę, np. wodę albo schron, i uzupełnij godziny i stan.
+5. **Sprawdź podgląd.** *Na telefonach* pokazuje dokładnie to, co zobaczą ludzie, a pod listą widać rozmiar i czas nadania.
+6. **Nadaj.** Kliknij **Nadaj 2×**. Konsola podpisze stan, zagra go dwa razy przez głośnik i sama skończy. Na telefonie wystarczy wcześniej nacisnąć „Słuchaj”.
+
+## Ekrany
+
+### Komunikaty
+
+- **Słownik:** 33 gotowe komunikaty w grupach (Ogólne, Ewakuacja, Powódź, Skażenie…). Wolnego tekstu nie ma celowo, bo zdanie kosztowałoby kilkadziesiąt razy więcej czasu nadawania niż kod.
+- **Komunikaty w rejonie:** kolejność na tej liście to kolejność na telefonie.
+- **Zasięg:** telefon poza tym kołem pokaże komunikaty jako dotyczące innego obszaru.
+- **Tryb ćwiczeń:** pozwala testować na żywych ludziach bez ryzyka, że ktoś weźmie ćwiczenie za prawdziwy alarm.
+- **Na telefonach:** podgląd ekranu telefonu. Plakietka „Zweryfikowano” pojawia się tylko podczas nadawania podpisanej wiadomości, tak jak na telefonie.
 
 ### Punkty
 
-- **Paleta 9 typów punktów** (woda, agregat, ładowanie, apteka, schron, paliwo, żywność, pomoc medyczna, punkt zbiórki) w kolejności kodów ze SPEC. Punkt stawia się kliknięciem w mapę albo przeciągnięciem z palety.
-- **Okno punktu:** nazwa dla sztabu, godziny i stan (czynny, ograniczony, brak, zamknięty).
-  - **Nazwa nie leci w eterze.** Służy tylko sztabowi. Telefon pokazuje typ punktu i jego miejsce na swojej mapie.
-  - **Godziny co 30 minut.** Tyle mieści się w kodowaniu z SPEC. Kwadranse konsola odrzuca z wyjaśnieniem zamiast cicho zaokrąglać. Puste pola oznaczają całą dobę.
-  - **Stan „brak”** to punkt, który stoi, ale chwilowo nic nie wydaje, np. skończyła się woda. Telefon odróżnia go od zamkniętego.
-- **Położenie przyciągane do siatki 10 m**, czyli dokładności, którą dostaje telefon. Punkt dalej niż 20 km od środka rejonu konsola odrzuca, bo nie da się go zakodować.
-- **Limit 15 ramek.** Konsola nie zapisze punktu, przez który stan rejonu nie zmieściłby się w 15 ramkach (SPEC), i mówi, co usunąć.
-- Lista punktów obok mapy i panel nadawania są też na tej zakładce, więc po zmianie punktów nie trzeba przełączać ekranów.
+![Ekran Punkty: paleta pinezek, mapa Warszawy z punktami i lista punktów w rejonie](docs/punkty.png)
+
+- **9 typów punktów:** woda, agregat, ładowanie telefonów, apteka, schron, paliwo, jedzenie, punkt medyczny, punkt zbiórki. Pinezkę przeciąga się na mapę albo klika w palecie, a potem w mapę.
+- **Stan punktu:** czynny, ograniczony, brak (punkt stoi, ale np. skończyła się woda) albo zamknięty.
+- **Lista punktów** obok mapy. Kliknięcie otwiera punkt do edycji, a pod listą jest panel nadawania, więc po zmianach nie trzeba wracać na *Komunikaty*.
+
+![Okno punktu: nazwa dla sztabu, godziny i stan](docs/punkt.png)
+
+- **Nazwa nie leci w eterze.** Służy tylko sztabowi, telefon pokazuje typ punktu i miejsce na swojej mapie.
+- **Godziny co pół godziny.** Tak koduje je protokół. Konsola odrzuca kwadranse z wyjaśnieniem, zamiast cicho zaokrąglać. Puste pola oznaczają całą dobę.
+- **Położenie z dokładnością do 10 m**, czyli tak, jak zobaczy je telefon. Punkt dalej niż 20 km od środka rejonu się nie zmieści.
 
 ### Historia
 
-Zakładka jest pusta. Historia nadanych wiadomości jest poza MVP.
+Na razie pusta (patrz [Czego jeszcze nie ma](#czego-jeszcze-nie-ma)).
 
-### Szkic stanu
+Wszystko, co operator ustawi, zapisuje się na bieżąco i wraca po ponownym uruchomieniu konsoli.
 
-Stan rejonu zapisuje się na bieżąco w pamięci okna (`localStorage`) i wraca po restarcie konsoli. Przy wczytaniu konsola odrzuca wszystko, czego protokół nie zakoduje: nieznane kody, duplikaty, punkty spoza zakresu i nadmiar ponad 15 ramek. Inaczej uszkodzony szkic wywaliłby interfejs przy starcie.
+## Nadawanie: 2× czy w pętli
 
-## 5. Nadawanie
-
-| Tryb | Co robi | Kiedy |
+| Przycisk | Co robi | Kiedy używać |
 |---|---|---|
-| **Nadaj 2×** (domyślny) | podpisuje stan, gra go 2 razy i kończy | demo, jednorazowe ogłoszenie |
-| **Nadawaj w pętli** | gra do zatrzymania i sam podpisuje nową wiadomość, gdy zmieni się stan albo zostanie mniej niż 15 min ważności | stała radiolatarnia, tak jak opisuje SPEC |
+| **Nadaj 2×** | podpisuje stan, gra go dwa razy i kończy | jednorazowe ogłoszenie, demo |
+| **Nadawaj w pętli** | gra bez przerwy do zatrzymania | stałe nadawanie, np. przez radio |
 
-**Dlaczego 2 przebiegi.** Telefon składa wiadomość z ramek z różnych powtórzeń. Przy ok. 6% strat na ramkę 2 pełne przebiegi dają co najmniej 99% odbioru (SPEC, „Nadawanie”). Tę samą liczbę przebiegów pokazuje szacunek czasu nadania.
+**Dlaczego dwa razy.** Telefon składa wiadomość z kawałków (ramek) z różnych powtórzeń. Przy ok. 6% zgubionych ramek dwa pełne przebiegi dają co najmniej 99% szans na odbiór.
 
-**Dlaczego pętla zostaje.** Telefon, który zacznie słuchać po dwóch przebiegach, nic nie dostanie. Pętla to zachowanie ze SPEC i właściwy tryb, gdy konsola ma nadawać bez przerwy, np. przez radio. Przy „Nadaj 2×” zmiana stanu w trakcie nadawania nie leci sama, więc trzeba nacisnąć przycisk jeszcze raz.
+**Kiedy pętla.** Telefon, który zacznie słuchać po dwóch przebiegach, nic już nie usłyszy. W pętli konsola sama dba o aktualność: po zmianie stanu (2 s po ostatniej edycji) albo gdy do końca 60-minutowej ważności zostaje mniej niż 15 minut, podpisuje nową wiadomość i gra już ją. Przy „Nadaj 2×” zmiana w trakcie nadawania nie leci sama, trzeba nacisnąć przycisk jeszcze raz.
 
-**Jedna wiadomość, wiele powtórzeń.** Proces główny pamięta podpisaną wiadomość dla bieżącego stanu. Powtórne „Nadaj” z tym samym stanem gra te same bajty i nie zużywa nowego ID. Nową wiadomość, czyli nowe ID, nowy czas wydania i nowy podpis, konsola tworzy tylko wtedy, gdy:
+**Bez marnowania numerów.** Powtórne nadanie tego samego stanu gra dokładnie te same bajty. Nowy numer wiadomości, nowy czas i nowy podpis powstają tylko przy zmianie stanu albo kończącej się ważności.
 
-- zmienił się stan rejonu (w pętli dopiero 2 s po ostatniej edycji, żeby każde naciśnięcie klawisza nie zużywało ID),
-- zostało mniej niż 15 min z 60 min ważności (pętla sprawdza to co minutę).
+*Zatrzymaj nadawanie* przerywa w każdej chwili. Zablokowanie klucza też zatrzymuje nadawanie.
 
-**Licznik ID wiadomości.** SPEC wymaga, żeby dwa różne komunikaty z tego samego klucza w tej samej minucie miały różne ID, bo inaczej telefon uzna drugi za powtórkę (`replayed`). Dlatego ID bierzemy z licznika, a nie losujemy:
+## Bezpieczeństwo
 
-- licznik jest w pliku `issue-key0.json` w katalogu danych aplikacji i przeżywa restart,
-- konsola zapisuje go **zanim** ramki wyjdą z procesu głównego (zapis do pliku tymczasowego i podmiana), więc awaria w trakcie nadawania nigdy nie powtórzy ID,
-- uszkodzony plik licznika blokuje podpisywanie, zamiast zaczynać od zera.
+- **Każdy komunikat jest podpisany.** Telefon pokazuje treść tylko wtedy, gdy podpis pasuje do klucza sztabu. Ktoś z własnym głośnikiem nie podrobi komunikatu.
+- **Klucz jest zaszyfrowany hasłem** i odblokowuje się go tylko na czas pracy. *Zablokuj klucz* wymazuje go z pamięci.
+- **Klucz nie opuszcza procesu, który podpisuje.** Okno aplikacji dostaje tylko gotowy dźwięk, więc nawet błąd w interfejsie nie da dostępu do klucza.
+- **Konsola nie przyjmie publicznego klucza testowego** z dokumentacji, bo podpisany nim komunikat mógłby podrobić każdy.
+- **Numery wiadomości się nie powtarzają**, także po awarii i restarcie, więc telefon nie weźmie nowego komunikatu za powtórkę starego.
 
-**Zegar.** Czas wydania nigdy się nie cofa: jeśli zegar komputera jest za ostatnią wiadomością, konsola zostawia poprzedni czas i ostrzega. Gdy zegar cofnął się o ponad 5 min (tolerancja z `verify()`), konsola odmawia podpisu, bo telefon i tak odrzuciłby taką wiadomość. Komunikat mówi, jak to naprawić.
+Szczegóły (schemat BLS12-381, 53-bajtowa stopka, ochrona przed powtórkami) są w `packages/protocol/SECURITY.md`.
 
-**Dźwięk.** ggwave `audible-fastest` przy 48 kHz, jedna ramka na transmisję, 0,1 s ciszy między ramkami i między przebiegami (SPEC, „Nadawanie”). Szacunek czasu w konsoli używa zmierzonych stałych: 0,9 s na ramkę + 0,033 s na bajt.
+## Gdy coś nie działa
 
-**Zatrzymanie.** „Zatrzymaj nadawanie” przerywa przebieg w połowie, w obu trybach. Gdy konsola dopiero podpisuje, ten sam przycisk anuluje nadanie. Zablokowanie klucza zatrzymuje nadawanie i czyści zapamiętaną wiadomość.
+| Objaw | Przyczyna i co zrobić |
+|---|---|
+| Zamiast mapy „Brak mapy offline” | Mapa nie jest pobrana. Uruchom `npm run map:warsaw -w @fala/encoder` (potrzebny internet) i uruchom konsolę ponownie. |
+| „Brak pliku klucza” | Nie ma `keys/demo.key.enc`. Uruchom `node tools/keys/keygen.mts` albo wskaż plik w `FALA_KEY_FILE`. |
+| „Złe hasło albo uszkodzony plik klucza” | Złe hasło. Konsola nic nie nada, dopóki klucz nie zostanie odblokowany. |
+| „Zegar komputera jest … min za ostatnią podpisaną wiadomością” | Zegar cofnął się o ponad 5 minut. Telefony odrzuciłyby taką wiadomość, więc konsola odmawia. Popraw zegar. Przy mniejszym cofnięciu konsola tylko ostrzega i nadaje dalej. |
+| „Zapisany licznik wiadomości jest uszkodzony” | Plik z numerem ostatniej wiadomości jest zepsuty. Konsola nie zaczyna od zera, żeby nie powtórzyć numeru. Ścieżka do pliku jest w komunikacie. |
+| „Stan rejonu nie mieści się w 15 ramkach” | Za dużo punktów albo komunikatów na jedną wiadomość. Usuń część z nich. |
+| Telefon słyszy, ale nie pokazuje komunikatu | Telefon nie ma klucza publicznego konsoli na liście zaufanych (BHL-84). Klucz z `keygen` trzeba dopisać w aplikacji mobilnej. |
 
-## 6. Klucz i podpis
+## Czego jeszcze nie ma
 
-- **Klucz prywatny jest tylko w procesie głównym.** Okno aplikacji wysyła stan rejonu i dostaje próbki dźwięku oraz numer, czas i ważność wiadomości. Nawet błąd w interfejsie nie da dostępu do klucza.
-- **Plik klucza zaszyfrowany hasłem** (format w `SECURITY.md`, rozdział 9). Hasło wpisuje się w panelu nadawania, a odblokowany klucz leży tylko w pamięci. „Zablokuj klucz” nadpisuje go zerami.
-- **Złe hasło blokuje wszystko.** Nieudane odblokowanie zapomina też klucz odblokowany wcześniej, więc nie da się nadać „na starym” kluczu po pomyłce.
-- **Konsola odrzuca klucz testowy ze SPEC.** Jest publiczny, więc podpisany nim komunikat mógłby podrobić każdy.
-- **Podpis i kodowanie robi `packages/protocol`** (`buildBroadcast`). Konsola nie powiela logiki protokołu ani kryptografii (CLAUDE.md §7).
-- **Jedna operacja naraz.** Podpisywanie i przygotowanie dźwięku idą w kolejce. Dwa równoległe podpisy mogłyby odczytać ten sam licznik i wydać to samo ID.
+- **Jeden rejon: Warszawa.** Środek rejonu i obszar mapy są stałe. Nadawanie kilku rejonów w jednej pętli nie jest zrobione.
+- **Strefy na mapie.** Protokół umie zakodować obszar (np. strefę zalewową), ale konsola jeszcze ich nie rysuje.
+- **Historia** nadanych wiadomości.
+- **Instalator.** Konsolę uruchamia się z repo.
+- **Potwierdzenie odbioru.** Kanał jest jednokierunkowy: konsola nie wie, czy ktoś usłyszał komunikat.
+- **Wielu nadawców.** Konsola ma jeden klucz (ID `0x00`), a jednym kluczem może podpisywać tylko jedna konsola.
 
-## 7. Mapa offline
+## Dla programistów
 
-- Wektorowa mapa Warszawy (Protomaps, dane OpenStreetMap) w jednym pliku `region.pmtiles` z czcionkami i ikonami, w `apps/encoder/resources/map`. Ten folder nie trafia do gita.
-- Pobiera ją `tools/map/fetch-map.mjs` dla tego samego obszaru co mapa w telefonie, więc każdy punkt postawiony w konsoli ma na telefonie swój kafelek.
-- Konsola czyta plik przez własny protokół `fala://` z obsługą zakresów bajtów (HTTP Range), bez serwera i bez internetu.
-- Mapa pokazuje tylko ulice i ich nazwy. Sklepy, numery domów i oznaczenia dróg są ukryte, bo zasłaniały pinezki.
-- Wyszukiwarki ulic nie ma. Przeszukiwała tylko kafelki widoczne na ekranie i nie radziła sobie z polskimi znakami, więc zwykle nic nie znajdowała (PR #58).
-
-## 8. Architektura
+### Struktura
 
 ```
 apps/encoder/src/
-  main/       proces główny: okno, klucz, licznik, podpis, dźwięk, pliki mapy
-  preload/    most: 4 wywołania IPC wystawione jako window.fala
-  renderer/   interfejs React: ekrany, stan szkicu, odtwarzanie WebAudio
+  main/       proces główny Electrona: klucz, licznik wiadomości, podpis, dźwięk, pliki mapy
+  preload/    most do okna: 4 wywołania (stan klucza, odblokuj, zablokuj, przygotuj nadanie)
+  renderer/   interfejs React: ekrany, szkic stanu, odtwarzanie dźwięku (WebAudio)
   audio/      ggwave: ramki ↔ próbki, WAV, narzędzie CLI
 ```
 
-| Plik | Rola |
-|---|---|
-| `main/signer.ts` | odblokowanie klucza, licznik ID, podpis przez `buildBroadcast` |
-| `main/issue.ts` | następne ID i czas wydania, reguły zegara |
-| `main/broadcast.ts` | zapamiętana wiadomość dla stanu, ponowny podpis poniżej 15 min |
-| `main/signing.ts` | kanały IPC `key:*` i `broadcast:prepare` |
-| `main/mapFiles.ts` | protokół `fala://` dla mapy |
-| `renderer/src/hooks/useBroadcast.ts` | tryby 2× i pętla, odtwarzanie przebiegów |
-| `renderer/src/domain/` | słownik, punkty, szacunek czasu, walidacja szkicu |
-| `audio/ggwave.ts` | `framesToSamples` i `decodeSamples` |
+- **Logika protokołu i kryptografii jest tylko w `packages/protocol`.** Konsola woła `buildBroadcast` i nie powiela kodowania ani podpisu.
+- **Podpis jest w procesie głównym** (`main/signer.ts`). Okno wysyła stan rejonu i dostaje próbki dźwięku z podsumowaniem. Proces główny przyjmuje wywołania tylko z własnego okna, a podpisy idą po kolei, żeby dwa nie wzięły tego samego numeru.
+- **Licznik wiadomości** (`main/issue.ts`) jest zapisywany w katalogu danych aplikacji **przed** nadaniem, przez plik tymczasowy i podmianę. Czas wydania nigdy się nie cofa, a przy zegarze cofniętym o ponad 300 s podpis jest odrzucany.
+- **Zapamiętana wiadomość** (`main/broadcast.ts`): ten sam stan nie jest podpisywany drugi raz, dopóki zostaje co najmniej 15 min ważności.
+- **Tryby nadawania** są w `renderer/src/hooks/useBroadcast.ts`. Przebiegi oddziela 0,1 s ciszy, jak ramki (SPEC, „Nadawanie”).
+- **Mapa** to plik PMTiles z Protomaps (dane OpenStreetMap) w `apps/encoder/resources/map`, poza gitem. Okno czyta go przez własny protokół `fala://` z obsługą zakresów bajtów, bez serwera. Obszar jest ten sam co na telefonie (`tools/map/fetch-map.mjs`). Na mapie zostały tylko ulice, bo sklepy i numery domów zasłaniały pinezki.
+- **Okno** działa w piaskownicy, z izolacją kontekstu i polityką CSP bez zewnętrznych źródeł. Nawigacja jest zablokowana.
+- **Interfejs** w atomic design (CLAUDE.md §7), kolory i typografia z `packages/tokens`, wspólnych z aplikacją mobilną.
+- **Słownik komunikatów** jest na razie skopiowany ze SPEC do `renderer/src/domain/alerts.ts`. Docelowo powinien być w `packages/protocol`, wspólny z telefonem.
 
-**Bezpieczeństwo okna.** Okno działa z izolacją kontekstu i w piaskownicy, z polityką CSP bez zewnętrznych źródeł. Nawigacja jest zablokowana, a linki otwiera tylko przeglądarka systemowa i tylko po `https`. Proces główny przyjmuje wywołania IPC tylko z własnego okna.
+### Testy
 
-**Interfejs: atomic design** (CLAUDE.md §7): `atoms` bez stanu, `molecules` składające atomy, `organisms` ze stanem, `screens` z danymi. Stan szkicu i nadawania jest nad ekranami, więc przełączenie zakładki nie zatrzymuje nadawania ani nie blokuje klucza. Kolory i typografia pochodzą z `packages/tokens`, wspólnych z aplikacją mobilną.
+```
+npm test -w @fala/encoder   # testy konsoli
+npm run typecheck           # typy wszystkich paczek
+```
 
-**Narzędzie CLI** do pracy bez okna:
+Testy sprawdzają cały tor bez głośnika: stan rejonu → podpis → dźwięk → dekodowanie → weryfikacja. Pilnują też licznika (restart, równoległe podpisy, cofnięty zegar, uszkodzony plik), odrzucenia klucza testowego, ponownego podpisu przed końcem ważności i walidacji zapisanego szkicu. Przy każdym PR konsola jest też uruchamiana z kluczem testowym i sterowana skryptem, który liczy przebiegi naprawdę zagrane przez głośnik. Pomiar w powietrzu (głośnik → mikrofon iPhone'a) to BHL-90.
+
+### Narzędzie CLI
 
 ```
 npm run audio -w @fala/encoder -- wav <out.wav> <ramka-hex>...   # jeden przebieg do pliku
@@ -148,42 +159,14 @@ npm run audio -w @fala/encoder -- play <ramka-hex>...            # pętla na gł
 npm run audio -w @fala/encoder -- decode <in.wav>                # ramki usłyszane w nagraniu
 ```
 
-## 9. Jak sprawdzamy, że to działa
+## Słowniczek
 
-- **Testy w `npm test -w @fala/encoder`:**
-  - **dźwięk (`audio/audio.test.ts`):** wektor 3 ze SPEC przechodzi przez ramki → WAV → ramki bit w bit i się weryfikuje, każdy przebieg pętli jest słyszalny, nagranie dekoduje się przy 22–96 kHz, czas nadania mieści się w szacunku ze SPEC.
-  - **podpis (`main/signer.test.ts`):** podpisany stan weryfikuje się kluczem publicznym, złe hasło niczego nie podpisuje, licznik przeżywa restart, równoległe podpisy dostają różne ID, klucz testowy i uszkodzony licznik są odrzucane.
-  - **licznik (`main/issue.test.ts`):** zawinięcie `u16`, czas nigdy się nie cofa, granica 300 s.
-  - **nadawanie (`main/broadcast.test.ts`):** ten sam stan nie jest podpisywany drugi raz, zmieniony dostaje następne ID, ponowny podpis poniżej 15 min, po zablokowaniu klucza nic nie zostaje w pamięci.
-  - **interfejs (`renderer/src/domain/*.test.ts`):** szacunek czasu zgodny z tabelą w SPEC, punkty na siatce 10 m przechodzą przez kodek protokołu, uszkodzony szkic nie wywala aplikacji.
-- **Aplikacja w działaniu:** przy każdym PR uruchamiamy konsolę z tymczasowym kluczem testowym (`FALA_KEY_FILE`) i sterujemy nią skryptem przez Chrome DevTools Protocol. Skrypt liczy przebiegi, które naprawdę zagrały, i sprawdza teksty w panelu. Wyniki są w sekcji Verify każdego PR.
-- **Pomiar w eterze** (głośnik → mikrofon iPhone'a, straty ramek, przepływność) jest w BHL-90.
-
-## 10. Czego konsola nie robi
-
-- **Jeden rejon, Warszawa.** Środek rejonu i obszar mapy są stałe. Nadawanie kilku rejonów w jednej pętli i wplatanie komunikatów o zasięgu ponad 20 km po każdej wiadomości rejonowej (SPEC) nie są zrobione.
-- **Bez stref na mapie.** Protokół koduje obszary (np. strefę zalewową), ale konsola ich jeszcze nie rysuje.
-- **Bez historii** nadanych wiadomości.
-- **Bez instalatora.** Konsolę uruchamia się z repo (`npm run dev`), pakowania aplikacji nie ma.
-- **Telefon nie ufa jeszcze kluczowi demo** (BHL-84). Aplikacja mobilna ma na liście tylko klucz testowy, a konsola tego klucza nie przyjmuje. Do pełnego toru konsola → telefon klucz publiczny z `keygen` musi trafić do `apps/decoder/src/data/trustedKeys.ts`.
-- **Słownik jest skopiowany** ze SPEC do `renderer/src/domain/alerts.ts`. Docelowo powinien być w `packages/protocol`, wspólny z telefonem.
-- **Jeden klucz, ID `0x00`.** Kilku nadawców na jednym laptopie konsola nie obsługuje. Kluczem może podpisywać tylko jeden encoder, bo każdy ma własny licznik ID (SPEC).
-- **Zagłuszanie i słaby głośnik:** konsola nie wie, czy ktoś usłyszał komunikat. Kanał jest jednokierunkowy.
-
-## 11. Historia decyzji
-
-| Kiedy | Co | Gdzie |
-|---|---|---|
-| BHL-16 (anulowany) | Pierwszy plan: najpierw konsola w terminalu, GUI później. Zastąpiony aplikacją Electron z BHL-59 | Linear BHL-16, BHL-59 |
-| BHL-59 | Wspólne design tokeny dla konsoli i telefonu w `packages/tokens` | PR #40 |
-| BHL-59 | Mapa offline (Protomaps, PMTiles) zamiast kafelków z internetu | PR #37, #48 |
-| BHL-59 | Szkielet konsoli w Electronie, model stanu rejonu z protokołu | PR #42 |
-| BHL-59 | Komunikaty ze słownika zamiast wolnego tekstu, walidacja zapisanego szkicu | PR #46 |
-| BHL-59 | Punkty na mapie: paleta, okno, lista; nazwa punktu nie leci w eterze | PR #49 |
-| BHL-71 | Konwerter ramki ↔ dźwięk ggwave, WAV i CLI w encoderze | PR #41 |
-| BHL-82 | Zaszyfrowany plik klucza i `keygen` w `packages/protocol` | PR #38 |
-| BHL-83 | Podpis tylko w procesie głównym, klucz nigdy nie trafia do okna | PR #51 |
-| BHL-88 | Pętla nadawania, licznik ID zapisywany przed nadaniem, ponowny podpis poniżej 15 min ważności; dźwięk przez WebAudio w oknie | PR #52 |
-| BHL-88 | Wybór zasięgu komunikatów (5 wartości) | PR #53 |
-| BHL-59 | Mapa tylko z ulicami, panel nadawania także na zakładce Punkty, nowy układ Komunikatów | PR #57 |
-| BHL-59 | „Nadaj 2×” jako domyślny tryb obok pętli ze SPEC; usunięta wyszukiwarka ulic | PR #58 |
+| Pojęcie | Znaczenie |
+|---|---|
+| Rejon | obszar wokół stałego środka (tu Warszawa), którego dotyczy wiadomość |
+| Stan rejonu | wszystko, co obowiązuje w rejonie: komunikaty, zasięg, tryb ćwiczeń, punkty. Jedna wiadomość = cały stan |
+| Ramka | kawałek wiadomości nadawany jednym sygnałem, do 140 B. Wiadomość ma 1–15 ramek |
+| Przebieg | jednorazowe zagranie wszystkich ramek wiadomości |
+| Pętla | przebiegi powtarzane do zatrzymania |
+| Numer (ID) wiadomości | kolejny numer każdej nowo podpisanej wiadomości, z którego telefon rozpoznaje powtórki |
+| Ważność | jak długo telefon uznaje wiadomość za aktualną, w konsoli 60 min |
