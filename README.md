@@ -24,7 +24,7 @@ packages/
     SPEC.md        kontrakt: układ bajtów, statusy verify(), wektory testowe
     SECURITY.md    dlaczego tak zabezpieczamy (decyzje i ich historia)
     THREATS.md     model zagrożeń: ataki T1…, obrona i test dla każdego
-  tokens/          design tokeny (kolory, typografia) wspólne dla encodera i decodera
+  tokens/          design tokeny (kolory, typografia) encodera; decoder ma kopię w src/theme/
 apps/
   encoder/         konsola nadawcy: Electron + React, mapa rejonu, podpis, nadawanie przez ggwave
     src/main/      podpis i nadawanie (proces główny)
