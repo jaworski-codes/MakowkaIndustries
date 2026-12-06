@@ -2,6 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import type { ReceivedState } from '@fala/protocol';
 import { alertText } from '../../data/alerts';
 import { senderName } from '../../data/trustedKeys';
+import { useLanguage } from '../../hooks/useLanguage';
 import { colors, fontSizes, radii, spacing } from '../../theme/tokens';
 import { formatTime } from '../../utils/time';
 import { DrillTag } from '../atoms/DrillTag';
@@ -13,21 +14,22 @@ type Props = {
 
 export function RegionAlerts({ received }: Props) {
   const { state } = received;
+  const { language, t } = useLanguage();
   return (
     <View style={styles.card} accessibilityRole="summary">
       <View style={styles.meta}>
-        <VerificationBadge />
-        {state.drill && <DrillTag />}
+        <VerificationBadge label={t.verified} accessibilityLabel={t.verifiedA11y} />
+        {state.drill && <DrillTag label={t.drill} accessibilityLabel={t.drillA11y} />}
         <Text style={styles.metaText}>
-          stan na {formatTime(received.issuedAt)}, ważny do {formatTime(received.validUntil)}
+          {t.regionValidity(formatTime(received.issuedAt), formatTime(received.validUntil))}
         </Text>
       </View>
       {state.alerts.length === 0 ? (
-        <Text style={styles.empty}>Brak aktywnych alertów w rejonie</Text>
+        <Text style={styles.empty}>{t.noActiveAlerts}</Text>
       ) : (
         state.alerts.map((code, index) => (
           <Text key={code} style={[styles.alert, index === 0 && styles.alertFirst]}>
-            {alertText(code)}
+            {alertText(code, language)}
           </Text>
         ))
       )}

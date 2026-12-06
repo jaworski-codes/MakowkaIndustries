@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
+import { useLanguage } from '../../hooks/useLanguage';
 import { colors, fontSizes, radii } from '../../theme/tokens';
 import { LevelMeter } from '../atoms/LevelMeter';
 import { MicIcon } from '../atoms/MicIcon';
@@ -11,10 +12,11 @@ type Props = {
 };
 
 export function ListenButton({ listening, busy, level, onPress }: Props) {
+  const { t } = useLanguage();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={listening ? 'Zatrzymaj nasłuchiwanie' : 'Nasłuchuj komunikatów przez mikrofon'}
+      accessibilityLabel={listening ? t.stopA11y : t.listenA11y}
       accessibilityState={{ selected: listening, busy }}
       disabled={busy}
       onPress={onPress}
@@ -26,9 +28,9 @@ export function ListenButton({ listening, busy, level, onPress }: Props) {
     >
       {listening ? <LevelMeter level={level} color={colors.text} /> : <MicIcon color={colors.textInverse} />}
       <Text style={[styles.label, { color: listening ? colors.text : colors.textInverse }]}>
-        {listening ? 'Słucham' : 'Nasłuchuj'}
+        {listening ? t.listening : t.listen}
       </Text>
-      {listening && <Text style={styles.hint}>Stop</Text>}
+      {listening && <Text style={styles.hint}>{t.stop}</Text>}
     </Pressable>
   );
 }

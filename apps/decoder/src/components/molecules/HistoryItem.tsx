@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { alertText } from '../../data/alerts';
 import { senderName } from '../../data/trustedKeys';
+import { useLanguage } from '../../hooks/useLanguage';
 import type { HistoryEntry } from '../../hooks/useRegionStates';
 import { colors, fontSizes, radii, spacing } from '../../theme/tokens';
 import { formatTime } from '../../utils/time';
@@ -10,33 +11,29 @@ type Props = {
   entry: HistoryEntry;
 };
 
-const reasonLabels: Record<HistoryEntry['reason'], string> = {
-  replaced: 'zastąpiony nowszym',
-  expired: 'wygasł',
-};
-
 export function HistoryItem({ entry }: Props) {
   const { received } = entry;
+  const { language, t } = useLanguage();
   const pointCount = received.state.points.length;
   return (
     <View style={styles.card}>
       <View style={styles.meta}>
-        {received.state.drill && <DrillTag />}
+        {received.state.drill && <DrillTag label={t.drill} accessibilityLabel={t.drillA11y} />}
         <Text style={styles.metaText}>
-          Stan na {formatTime(received.issuedAt)}, {reasonLabels[entry.reason]} o {formatTime(entry.endedAt)}
+          {t.historyMeta(formatTime(received.issuedAt), entry.reason, formatTime(entry.endedAt))}
         </Text>
       </View>
       {entry.endedAlerts.length === 0 ? (
-        <Text style={styles.muted}>Żaden alert się nie zakończył</Text>
+        <Text style={styles.muted}>{t.noEndedAlerts}</Text>
       ) : (
         entry.endedAlerts.map((code) => (
           <Text key={code} style={styles.alert}>
-            {alertText(code)}
+            {alertText(code, language)}
           </Text>
         ))
       )}
       <Text style={styles.muted}>
-        Punkty: {pointCount}, {senderName(received.keyId)}
+        {t.pointCount(pointCount, senderName(received.keyId))}
       </Text>
     </View>
   );

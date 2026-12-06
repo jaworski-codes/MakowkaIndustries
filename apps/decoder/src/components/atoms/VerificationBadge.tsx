@@ -1,10 +1,15 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fontSizes, radii, severityColors } from '../../theme/tokens';
 
-export function VerificationBadge() {
+type Props = {
+  label: string;
+  accessibilityLabel: string;
+};
+
+export function VerificationBadge({ label, accessibilityLabel }: Props) {
   return (
-    <View style={styles.badge} accessibilityLabel="Podpis nadawcy zweryfikowany">
-      <Text style={styles.label}>✓ Zweryfikowano</Text>
+    <View style={styles.badge} accessibilityLabel={accessibilityLabel}>
+      <Text style={styles.label}>{label}</Text>
     </View>
   );
 }

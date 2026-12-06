@@ -1,6 +1,8 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fontSizes } from '../../theme/tokens';
-import { Language, LanguageSwitch } from './LanguageSwitch';
+import type { Language } from '../../data/strings';
+import { useLanguage } from '../../hooks/useLanguage';
+import { LanguageSwitch } from './LanguageSwitch';
 
 type Props = {
   receivedAt: string | null;
@@ -9,17 +11,18 @@ type Props = {
 };
 
 export function AppHeader({ receivedAt, language, onLanguageChange }: Props) {
+  const { t } = useLanguage();
   return (
     <View style={styles.header}>
       <Text style={styles.logo}>Fala</Text>
       <View style={styles.status}>
-        <Text style={styles.statusText}>Bez sieci</Text>
+        <Text style={styles.statusText}>{t.offline}</Text>
         <Text style={styles.statusText}>
-          Odebrano <Text style={styles.statusValue}>{receivedAt ?? '—'}</Text>
+          {t.received} <Text style={styles.statusValue}>{receivedAt ?? '—'}</Text>
         </Text>
       </View>
       <View style={styles.language}>
-        <LanguageSwitch value={language} onChange={onLanguageChange} />
+        <LanguageSwitch value={language} onChange={onLanguageChange} accessibilityLabel={t.languageSwitch} />
       </View>
     </View>
   );

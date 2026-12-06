@@ -1,10 +1,15 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, fontSizes, radii, severityColors } from '../../theme/tokens';
 
-export function DrillTag() {
+type Props = {
+  label: string;
+  accessibilityLabel: string;
+};
+
+export function DrillTag({ label, accessibilityLabel }: Props) {
   return (
-    <View style={styles.tag} accessibilityLabel="Ćwiczenia, to nie jest prawdziwy komunikat">
-      <Text style={styles.label}>ĆWICZENIA</Text>
+    <View style={styles.tag} accessibilityLabel={accessibilityLabel}>
+      <Text style={styles.label}>{label}</Text>
     </View>
   );
 }
