@@ -164,14 +164,14 @@ Reguła jest w SPEC, „Odbiór” krok 4 (PR #15). Porównanie ze znacznikiem j
 
 | Klucz | Rozmiar | Kto ma | Gdzie |
 |---|---|---|---|
-| prywatny nadawcy | 32 B | tylko operator encodera danego nadawcy | laptop z encoderem, plik zaszyfrowany hasłem, nigdy w repo (`.gitignore`: `*.key`, `*.key.enc`, `keys/`) |
+| prywatny nadawcy | 32 B | tylko operator encodera danego nadawcy | laptop z encoderem, plik zaszyfrowany hasłem, nigdy w repo (`.gitignore`: `*.key`, `*.key.enc`, `/keys/`) |
 | publiczny nadawcy | 96 B | wszyscy | wbudowany w aplikację jako lista `ID klucza → klucz` |
 | testowy | 32 B / 96 B | wszyscy (jest w SPEC) | tylko testy, nigdy na liście w buildzie demo |
 
 - `0x00` to RCB (centrala), kolejne ID to inni nadawcy.
 - Klucze generuje `generateKeyPair()` (BLS `keygen`, losowe ziarno 48 B).
 - **Model zaufania: płaska lista.** Telefon ufa dokładnie tym kluczom, które ma w buildzie. Klucze nie przychodzą przez dźwięk, bo wtedy atakujący mógłby nadać własny. Nowy nadawca oznacza nowy build aplikacji. To najprostszy model, który da się pokazać w demo. Łańcuch delegacji (RCB → wojewoda → gmina) i odwoływanie kluczy są poza MVP.
-- **Szyfrowanie pliku klucza hasłem** wynika z reguły w CLAUDE.md i należy do encodera. BHL-60 go nie implementuje.
+- **Plik klucza zaszyfrowany hasłem** (BHL-82): `encryptSecretKey` / `decryptSecretKey` w `packages/protocol`, bo CLAUDE.md §7 trzyma całą kryptografię w tym pakiecie. Plik ma 77 B: wersja, sól 16 B, IV 12 B, AES-256-GCM(klucz prywatny) + tag. Klucz szyfrujący to PBKDF2-SHA256 z 600 000 iteracji (zalecenie OWASP, ok. 230 ms), a wersja i sól są w AAD, więc ich zmiana psuje odszyfrowanie. Złe hasło albo zepsuty plik zawsze dają błąd, nigdy śmieciowy klucz. Tylko WebCrypto, bez nowych zależności (odrzucone: scrypt/argon2 z nową biblioteką). Klucz demo generuje `node tools/keys/keygen.mts`.
 
 ## 10. Jak sprawdzamy, że to działa
 
@@ -209,3 +209,4 @@ Uruchomienie: `npm test` i `npm run typecheck` z roota repo.
 | BHL-60 | Pomiar weryfikacji na iPhonie pominięty | Linear BHL-60 |
 | BHL-72 | Przegląd reguł STAN z BHL-58: nowe ataki T13–T15, znacznik najnowszego stanu trwały po wygaśnięciu i restarcie, jeden licznik ID na klucz | THREATS.md, PR #12 |
 | BHL-72, review #16 i #39 | Alarm tylko przy alercie, który na telefonie jeszcze nie dzwonił (lista kodów zapisana ze znacznikiem); alarm oceniany też przy powtórce, więc `replayed` może dzwonić; najpierw alarm, potem zapis listy | PR #39 |
+| BHL-82 | Format zaszyfrowanego pliku klucza: PBKDF2-SHA256 600k + AES-256-GCM, wersja i sól w AAD, kod w `packages/protocol` zamiast w encoderze | PR #38 |

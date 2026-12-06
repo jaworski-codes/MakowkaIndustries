@@ -5,7 +5,7 @@ node_modules/
 .DS_Store
 *.key
 *.key.enc
-keys/
+/keys/
 apps/encoder/resources/map/
 apps/encoder/out/
 apps/encoder/dist/
