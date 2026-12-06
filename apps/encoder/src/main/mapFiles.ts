@@ -1,5 +1,5 @@
 import { open, stat } from 'node:fs/promises';
-import { join, normalize, extname } from 'node:path';
+import { extname, isAbsolute, join, normalize, relative } from 'node:path';
 import { app } from 'electron';
 
 export const MAP_SCHEME = 'fala';
@@ -20,10 +20,10 @@ const MIME: Record<string, string> = {
 // pmtiles reads the archive with HTTP Range requests, so the scheme must answer 206 with partial bodies.
 export async function serveMapFile(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  const relative = decodeURIComponent(url.pathname).replace(/^\/+/, '');
   const root = mapDir();
-  const path = normalize(join(root, relative));
-  if (!path.startsWith(normalize(root))) return new Response('Forbidden', { status: 403 });
+  const path = normalize(join(root, decodeURIComponent(url.pathname).replace(/^\/+/, '')));
+  const inside = relative(root, path);
+  if (inside.startsWith('..') || isAbsolute(inside)) return new Response('Forbidden', { status: 403 });
 
   let size: number;
   try {
