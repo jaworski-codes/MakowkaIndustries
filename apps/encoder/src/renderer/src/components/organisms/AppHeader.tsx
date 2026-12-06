@@ -33,8 +33,8 @@ export function AppHeader({ section, onSection }: { section: Section; onSection:
         ))}
       </nav>
       {onAir && (
-        <span className="on-air" role="status">
-          Nadaje wiadomość nr {onAir.messageId}
+        <span className={`on-air ${onAir.forged ? 'forged' : ''}`} role="status">
+          Nadaje {onAir.forged ? 'podróbkę' : 'wiadomość'} nr {onAir.messageId}
         </span>
       )}
     </header>

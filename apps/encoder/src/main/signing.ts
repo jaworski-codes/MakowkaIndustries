@@ -22,6 +22,14 @@ export function registerSigning(): void {
   );
   const broadcaster = createBroadcaster({ sign: signer.sign, toSamples: (frames) => framesToSamples(frames) });
 
+  ipcMain.handle('key:forged', (e) => fromOurWindow(e) && signer.isForged());
+  // The cached message was signed with the other key, so switching drops it.
+  ipcMain.handle('key:setForged', async (e, on: unknown) => {
+    if (!fromOurWindow(e) || typeof on !== 'boolean') return signer.isForged();
+    await broadcaster.forget();
+    return signer.setForged(on);
+  });
+
   ipcMain.handle('key:lock', async (e) => {
     if (!fromOurWindow(e)) return;
     await broadcaster.forget();
