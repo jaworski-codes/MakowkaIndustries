@@ -9,7 +9,7 @@ const framesWord = (n: number) => (n === 1 ? 'ramka' : n < 5 ? 'ramki' : 'ramek'
 
 export function SigningPanel() {
   const { signing, broadcast } = useBroadcastState();
-  const { unlocked, busy, unlock, lock } = signing;
+  const { unlocked, forged, busy, unlock, lock, toggleForged } = signing;
   const { onAir, mode, last, starting, start, stop } = broadcast;
   const [password, setPassword] = useState('');
   const errors = [signing.error, broadcast.error].filter((e): e is string => e !== null);
@@ -22,10 +22,19 @@ export function SigningPanel() {
   };
 
   return (
-    <section className="signing" aria-label="Nadawanie">
+    <section className={`signing ${unlocked && forged ? 'forged' : ''}`} aria-label="Nadawanie">
       <h2 className="section-title">Nadawanie</h2>
       {unlocked ? (
         <>
+          <div className="signing-key">
+            <p className="signing-key-name" role="status">
+              {forged ? 'Klucz: podróbka. Telefony odrzucą tę wiadomość.' : 'Klucz: prawdziwy (nadawca demo)'}
+            </p>
+            <Button variant="secondary" disabled={busy || onAir !== null || starting} onClick={() => void toggleForged()}>
+              {forged ? 'Wróć do prawdziwego klucza' : 'Podmień na podróbkę'}
+            </Button>
+            <p className="section-sub">Tylko w wersji na prezentację: pokazuje, że telefon odrzuca podrobiony komunikat.</p>
+          </div>
           <p className="section-sub">
             „Nadaj {DEFAULT_REPEATS}×” podpisuje stan rejonu i nadaje go {DEFAULT_REPEATS} razy przez głośnik. W pętli konsola nadaje
             do zatrzymania, a po zmianie stanu albo tuż przed końcem ważności komunikatów podpisuje nową wiadomość z nowym ID.
@@ -51,8 +60,8 @@ export function SigningPanel() {
           </div>
           {last && (
             <p className="signing-result" role="status">
-              {!onAir ? 'Nadano' : mode === 'loop' ? 'Nadaję w pętli' : 'Nadaję'} wiadomość nr {last.messageId}: {last.frames} {framesWord(last.frames)}, wydana{' '}
-              {time(last.issuedAt)}, ważna do {time(last.validUntil)}.
+              {!onAir ? 'Nadano' : mode === 'loop' ? 'Nadaję w pętli' : 'Nadaję'} {last.forged ? 'podróbkę' : 'wiadomość'} nr {last.messageId}: {last.frames}{' '}
+              {framesWord(last.frames)}, wydana {time(last.issuedAt)}, ważna do {time(last.validUntil)}.
             </p>
           )}
           {last?.clockBehind && (

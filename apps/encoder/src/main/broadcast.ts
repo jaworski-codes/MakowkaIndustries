@@ -10,6 +10,7 @@ export type OnAir = {
   validUntil: number;
   frames: number;
   clockBehind: boolean;
+  forged: boolean;
 };
 
 export type PrepareResult = { ok: true; onAir: OnAir; samples: Float32Array } | { ok: false; reason: string };
@@ -45,6 +46,7 @@ export function createBroadcaster({ sign, toSamples, now = () => Date.now() / 10
       validUntil: r.validUntil,
       frames: r.frames.length,
       clockBehind: r.clockBehind,
+      forged: r.forged,
     };
     current = { key, onAir, samples };
     return { ok: true, onAir, samples };

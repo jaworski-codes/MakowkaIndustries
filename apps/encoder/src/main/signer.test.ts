@@ -119,6 +119,37 @@ describe('signer', () => {
     expect(await signer.sign({ ...STATE, alerts: [1, 1] })).toMatchObject({ ok: false });
   });
 
+  it('a forged key is rejected by phones and leaves the counter alone', async () => {
+    const { signer, issueFile } = setup();
+    await signer.unlock(PASSWORD);
+    await signer.sign(STATE);
+    expect(await signer.setForged(true)).toBe(true);
+    const forged = await signer.sign({ ...STATE, alerts: [3] });
+    if (!forged.ok) throw new Error(forged.reason);
+    expect(forged).toMatchObject({ forged: true, messageId: 1 });
+    expect(receive(forged.frames, T + 60)).toEqual({ kind: 'rejected', status: 'invalid' });
+    expect(JSON.parse(readFileSync(issueFile, 'utf8'))).toMatchObject({ messageId: 0 });
+
+    expect(await signer.setForged(false)).toBe(false);
+    const real = await signer.sign({ ...STATE, alerts: [3] });
+    if (!real.ok) throw new Error(real.reason);
+    expect(real).toMatchObject({ forged: false, messageId: 1 });
+    expect(receive(real.frames, T + 60)).toMatchObject({ kind: 'state', received: { messageId: 1 } });
+  });
+
+  it('the forged key needs an unlocked key and is dropped on lock and unlock', async () => {
+    const { signer } = setup();
+    expect(await signer.setForged(true)).toBe(false);
+    await signer.unlock(PASSWORD);
+    await signer.setForged(true);
+    await signer.lock();
+    expect(signer.isForged()).toBe(false);
+    await signer.unlock(PASSWORD);
+    await signer.setForged(true);
+    await signer.unlock(PASSWORD);
+    expect(signer.isForged()).toBe(false);
+  });
+
   it.each(VALIDITY_MINUTES)('signs with %i minutes of validity that the phone accepts until it ends', async (minutes) => {
     const { signer } = setup();
     await signer.unlock(PASSWORD);

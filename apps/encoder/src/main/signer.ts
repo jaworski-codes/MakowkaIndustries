@@ -1,5 +1,5 @@
 import { readFile, rename, writeFile } from 'node:fs/promises';
-import { buildBroadcast, decryptSecretKey, toHex, type RegionState } from '@fala/protocol';
+import { buildBroadcast, decryptSecretKey, generateKeyPair, toHex, type RegionState } from '@fala/protocol';
 import { TEST_KEY } from '@fala/protocol/testing';
 import { nextIssue, parseIssueRecord, type IssueRecord } from './issue';
 
@@ -14,7 +14,7 @@ export const isValidMinutes = (v: unknown): v is ValidMinutes => VALIDITY_MINUTE
 export type UnlockResult = { ok: true } | { ok: false; reason: string };
 
 export type SignResult =
-  | { ok: true; messageId: number; issuedAt: number; validUntil: number; frames: Uint8Array[]; clockBehind: boolean }
+  | { ok: true; messageId: number; issuedAt: number; validUntil: number; frames: Uint8Array[]; clockBehind: boolean; forged: boolean }
   | { ok: false; reason: string };
 
 type Options = { keyFile: string; issueFile: string; now?: () => number };
@@ -22,6 +22,8 @@ type Options = { keyFile: string; issueFile: string; now?: () => number };
 // The secret key lives only in this closure (main process); callers get signed frames, never the key.
 export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000 }: Options) {
   let secretKey: Uint8Array | null = null;
+  // Demo only (BHL-99): a random key under the demo key ID, as an attacker posing as the sender. Never on disk.
+  let forgedKey: Uint8Array | null = null;
 
   // One operation at a time: two signs in flight would read the same counter and issue the same message ID.
   let queue: Promise<unknown> = Promise.resolve();
@@ -33,9 +35,15 @@ export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000
     };
   }
 
+  function useForged(on: boolean): void {
+    forgedKey?.fill(0);
+    forgedKey = on ? generateKeyPair().secretKey : null;
+  }
+
   function forget(): void {
     secretKey?.fill(0);
     secretKey = null;
+    useForged(false);
   }
 
   async function unlock(password: unknown): Promise<UnlockResult> {
@@ -96,19 +104,22 @@ export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000
         state,
         issue.messageId,
         { keyId: DEMO_KEY_ID, issuedAt: issue.issuedAt, validMinutes },
-        secretKey,
+        forgedKey ?? secretKey,
       );
     } catch (e) {
       return { ok: false, reason: `Stanu rejonu nie da się zakodować: ${(e as Error).message}` };
     }
 
-    // Persist before the frames leave, so a crash never reuses a message ID.
-    const record: IssueRecord = { messageId: issue.messageId, issuedAt: issue.issuedAt };
-    try {
-      await writeFile(`${issueFile}.tmp`, JSON.stringify(record));
-      await rename(`${issueFile}.tmp`, issueFile);
-    } catch {
-      return { ok: false, reason: `Nie da się zapisać licznika wiadomości (${issueFile}). Nie nadaję.` };
+    // A forgery leaves the counter alone: phones reject it, so the next real message may reuse its ID.
+    if (!forgedKey) {
+      // Persist before the frames leave, so a crash never reuses a message ID.
+      const record: IssueRecord = { messageId: issue.messageId, issuedAt: issue.issuedAt };
+      try {
+        await writeFile(`${issueFile}.tmp`, JSON.stringify(record));
+        await rename(`${issueFile}.tmp`, issueFile);
+      } catch {
+        return { ok: false, reason: `Nie da się zapisać licznika wiadomości (${issueFile}). Nie nadaję.` };
+      }
     }
 
     return {
@@ -118,6 +129,7 @@ export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000
       validUntil: issue.issuedAt + validMinutes * 60,
       frames,
       clockBehind: issue.clockBehind,
+      forged: forgedKey !== null,
     };
   }
 
@@ -126,5 +138,10 @@ export function createSigner({ keyFile, issueFile, now = () => Date.now() / 1000
     sign: serial(sign),
     lock: serial(async () => forget()),
     isUnlocked: () => secretKey !== null,
+    setForged: serial(async (on: boolean) => {
+      if (secretKey) useForged(on);
+      return forgedKey !== null;
+    }),
+    isForged: () => forgedKey !== null,
   };
 }
