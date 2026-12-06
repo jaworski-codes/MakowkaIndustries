@@ -15,7 +15,7 @@ declare global {
       keyStatus: () => Promise<boolean>;
       unlockKey: (password: string) => Promise<{ ok: true } | Failure>;
       lockKey: () => Promise<void>;
-      prepareBroadcast: (state: RegionState) => Promise<PreparedBroadcast>;
+      prepareBroadcast: (state: RegionState, validMinutes: number) => Promise<PreparedBroadcast>;
     };
   }
 }

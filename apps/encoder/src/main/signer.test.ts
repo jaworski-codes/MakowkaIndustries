@@ -4,7 +4,8 @@ import { join } from 'node:path';
 import { Receiver, encryptSecretKey, fromHex, generateKeyPair, quantizeCenter, type RegionState } from '@fala/protocol';
 import { TEST_KEY } from '@fala/protocol/testing';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { createSigner } from './signer';
+import { VALIDITY_OPTIONS } from '../renderer/src/domain/validity';
+import { VALIDITY_MINUTES, createSigner } from './signer';
 
 const T = 1_796_558_400;
 const PASSWORD = 'correct horse battery';
@@ -116,6 +117,28 @@ describe('signer', () => {
     const { signer } = setup();
     await signer.unlock(PASSWORD);
     expect(await signer.sign({ ...STATE, alerts: [1, 1] })).toMatchObject({ ok: false });
+  });
+
+  it.each(VALIDITY_MINUTES)('signs with %i minutes of validity that the phone accepts until it ends', async (minutes) => {
+    const { signer } = setup();
+    await signer.unlock(PASSWORD);
+    const r = await signer.sign(STATE, minutes);
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.validUntil).toBe(T + minutes * 60);
+    expect(receive(r.frames, T + minutes * 60 - 60)).toMatchObject({ kind: 'state' });
+    // SPEC "Odbiór" step 5: expired only after validity + 300 s of clock tolerance.
+    expect(receive(r.frames, T + minutes * 60 + 301)).not.toMatchObject({ kind: 'state' });
+  });
+
+  it('refuses a validity outside the list without using up a message ID', async () => {
+    const { signer } = setup();
+    await signer.unlock(PASSWORD);
+    expect(await signer.sign(STATE, 24 * 60 as never)).toMatchObject({ ok: false, reason: expect.stringContaining('ważność') });
+    expect(await signer.sign(STATE)).toMatchObject({ ok: true, messageId: 0 });
+  });
+
+  it('the console offers exactly the validity values main accepts', () => {
+    expect(VALIDITY_OPTIONS.map((o) => o.minutes)).toEqual([...VALIDITY_MINUTES]);
   });
 
   it('lock forgets the key', async () => {

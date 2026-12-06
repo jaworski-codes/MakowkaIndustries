@@ -5,5 +5,5 @@ contextBridge.exposeInMainWorld('fala', {
   keyStatus: () => ipcRenderer.invoke('key:status'),
   unlockKey: (password: string) => ipcRenderer.invoke('key:unlock', password),
   lockKey: () => ipcRenderer.invoke('key:lock'),
-  prepareBroadcast: (state: unknown) => ipcRenderer.invoke('broadcast:prepare', state),
+  prepareBroadcast: (state: unknown, validMinutes: number) => ipcRenderer.invoke('broadcast:prepare', state, validMinutes),
 });

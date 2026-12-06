@@ -1,14 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { DEFAULT_REPEATS } from '../../domain/airtime';
+import { VALIDITY_OPTIONS, type ValidMinutes } from '../../domain/validity';
 import { useBroadcastState } from '../../state/BroadcastState';
 import { Button } from '../atoms/Button';
-import { ErrorList, Field, TextInput } from '../atoms/Field';
+import { ErrorList, Field, Segmented, TextInput } from '../atoms/Field';
 
 const time = (unix: number) => new Date(unix * 1000).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
 const framesWord = (n: number) => (n === 1 ? 'ramka' : n < 5 ? 'ramki' : 'ramek');
 
 export function SigningPanel() {
-  const { signing, broadcast } = useBroadcastState();
+  const { signing, broadcast, validMinutes, setValidMinutes } = useBroadcastState();
   const { unlocked, busy, unlock, lock } = signing;
   const { onAir, mode, last, starting, start, stop } = broadcast;
   const [password, setPassword] = useState('');
@@ -28,8 +29,20 @@ export function SigningPanel() {
         <>
           <p className="section-sub">
             „Nadaj {DEFAULT_REPEATS}×” podpisuje stan rejonu i nadaje go {DEFAULT_REPEATS} razy przez głośnik. W pętli konsola nadaje
-            do zatrzymania, a po zmianie stanu albo gdy zostaje mniej niż 15 minut ważności podpisuje nową wiadomość z nowym ID.
+            do zatrzymania, a po zmianie stanu lub ważności albo tuż przed końcem ważności podpisuje nową wiadomość z nowym ID.
           </p>
+          <div className="field">
+            <span className="field-label">Ważność wiadomości</span>
+            <Segmented
+              label="Ważność wiadomości"
+              options={VALIDITY_OPTIONS.map((o) => ({ value: String(o.minutes), label: o.label }))}
+              value={String(validMinutes)}
+              onChange={(v) => setValidMinutes(Number(v) as ValidMinutes)}
+            />
+            <span className="field-hint">
+              Tak długo telefon pokazuje stan bez kolejnego nadania. Im dłuższa ważność, tym dłużej stare nagranie może udawać aktualny stan.
+            </span>
+          </div>
           <div className="signing-actions">
             {onAir || starting ? (
               <Button icon="close" onClick={stop}>

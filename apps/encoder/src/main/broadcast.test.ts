@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Receiver, encryptSecretKey, generateKeyPair, quantizeCenter, type RegionState } from '@fala/protocol';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { decodeSamples, framesToSamples } from '../audio/ggwave';
-import { RESIGN_BEFORE_S, createBroadcaster } from './broadcast';
+import { RESIGN_BEFORE_S, createBroadcaster, resignBefore } from './broadcast';
 import { createSigner } from './signer';
 
 const T = 1_796_558_400;
@@ -72,6 +72,37 @@ describe('broadcaster', () => {
     clock.now = first.onAir.validUntil - RESIGN_BEFORE_S + 1;
     const r = await broadcaster.prepare(STATE);
     expect(r).toMatchObject({ ok: true, onAir: { messageId: 1, issuedAt: Math.floor(clock.now / 60) * 60 } });
+  });
+
+  it('a 15-minute message is signed again only in its last quarter', async () => {
+    const { broadcaster, clock } = await setup();
+    const first = await broadcaster.prepare(STATE, 15);
+    if (!first.ok) throw new Error(first.reason);
+    expect(first.onAir.validUntil).toBe(T + 15 * 60);
+    expect(resignBefore(15)).toBe(225);
+    clock.now = first.onAir.validUntil - 226;
+    expect(id(await broadcaster.prepare(STATE, 15))).toBe(0);
+    clock.now = first.onAir.validUntil - 224;
+    expect(id(await broadcaster.prepare(STATE, 15))).toBe(1);
+  });
+
+  it('a 6-hour message is repeated for hours and signed again 15 minutes before it ends', async () => {
+    const { broadcaster, clock, sign } = await setup();
+    const first = await broadcaster.prepare(STATE, 360);
+    if (!first.ok) throw new Error(first.reason);
+    expect(first.onAir.validUntil).toBe(T + 6 * 3600);
+    clock.now = first.onAir.validUntil - RESIGN_BEFORE_S - 1;
+    expect(id(await broadcaster.prepare(STATE, 360))).toBe(0);
+    clock.now = first.onAir.validUntil - RESIGN_BEFORE_S + 1;
+    expect(id(await broadcaster.prepare(STATE, 360))).toBe(1);
+    expect(sign).toHaveBeenCalledTimes(2);
+  });
+
+  it('changing the validity of the same state signs a new message', async () => {
+    const { broadcaster } = await setup();
+    expect(id(await broadcaster.prepare(STATE, 60))).toBe(0);
+    const r = await broadcaster.prepare(STATE, 360);
+    expect(r).toMatchObject({ ok: true, onAir: { messageId: 1, validUntil: T + 6 * 3600 } });
   });
 
   it('parallel prepares of one state sign it once', async () => {
