@@ -2,7 +2,7 @@
 
 Zweryfikowane komunikaty kryzysowe przez dźwięk.
 
-Gdy nie ma sieci komórkowej ani internetu, Fala nadaje stan rejonu (alerty, strefy, punkty pomocy) jako dźwięk: z laptopa przez dowolny głośnik, megafon albo radio FM. Telefon słucha mikrofonem, składa ramki, sprawdza podpis i pokazuje komunikat na mapie offline. Nie ma serwera ani kanału zwrotnego.
+Gdy nie ma sieci komórkowej ani internetu, Fala nadaje stan rejonu (alerty, strefy, punkty pomocy) jako dźwięk: radio FM, z laptopa przez dowolny głośnik albo megafon. Telefon słucha mikrofonem, składa ramki, sprawdza podpis i pokazuje komunikat na mapie offline. Nie ma serwera ani kanału zwrotnego.
 
 Nadawać może każdy, kto ma głośnik, więc odbiorca nie ufa temu, co usłyszał. Każda wiadomość ma podpis BLS12-381 (53 B stopki: ID klucza, czas wydania, ważność, podpis). Aplikacja pokazuje treść tylko ze statusem `verified`. Podróbki, zmienione bajty, przeterminowane nagrania i powtórki są odrzucane bez pokazywania treści.
 
