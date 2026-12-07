@@ -72,7 +72,7 @@ export function encodeState(s: RegionState): Uint8Array {
   return Uint8Array.from(out);
 }
 
-/** Never throws: garbage gives undefined (treated like `malformed`, SPEC "Treść typu 1"). */
+/** Never throws: garbage gives undefined (treated like `malformed`, SPEC "Type 1 content"). */
 export function decodeState(c: Uint8Array): DecodedRegionState | undefined {
   if (c.length < MIN_CONTENT_LEN) return undefined;
   const nZones = c[7] >> 4;

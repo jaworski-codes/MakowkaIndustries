@@ -15,7 +15,7 @@ export const ALERT_RADIUS_UNIT_KM = 4;
 const I24_MAX = 0x7fffff;
 const I24_SPAN = 0x800000; // 2^23
 
-// lat: round(lat · 2^23 / 90), lon: round(lon · 2^23 / 180), both i24 big-endian (SPEC "Rejon").
+// lat: round(lat · 2^23 / 90), lon: round(lon · 2^23 / 180), both i24 big-endian (SPEC "Region").
 export function encodeCenter(c: LatLon): Uint8Array {
   if (!Number.isFinite(c.lat) || c.lat < -90 || c.lat > 90) throw new RangeError(`lat out of range: ${c.lat}`);
   if (!Number.isFinite(c.lon) || c.lon < -180 || c.lon > 180) throw new RangeError(`lon out of range: ${c.lon}`);

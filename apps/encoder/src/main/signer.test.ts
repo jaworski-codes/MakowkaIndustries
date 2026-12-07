@@ -157,7 +157,7 @@ describe('signer', () => {
     if (!r.ok) throw new Error(r.reason);
     expect(r.validUntil).toBe(T + minutes * 60);
     expect(receive(r.frames, T + minutes * 60 - 60)).toMatchObject({ kind: 'state' });
-    // SPEC "Odbiór" step 5: expired only after validity + 300 s of clock tolerance.
+    // SPEC "Receiving" step 5: expired only after validity + 300 s of clock tolerance.
     expect(receive(r.frames, T + minutes * 60 + 301)).not.toMatchObject({ kind: 'state' });
   });
 

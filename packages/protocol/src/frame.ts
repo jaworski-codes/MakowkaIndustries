@@ -41,7 +41,7 @@ export function splitFrames(header: Header, body: Uint8Array): Uint8Array[] {
   return frames;
 }
 
-/** Never throws (SPEC "Odbiór" step 1). */
+/** Never throws (SPEC "Receiving" step 1). */
 export function parseFrame(b: Uint8Array): { ok: true; frame: Frame } | { ok: false; reason: FrameReject } {
   if (b.length < FRAME_HEADER_LEN + 1) return { ok: false, reason: 'too_short' };
   if (b.length > FRAME_MAX) return { ok: false, reason: 'too_long' };

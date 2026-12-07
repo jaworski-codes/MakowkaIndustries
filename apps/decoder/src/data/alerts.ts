@@ -1,6 +1,6 @@
 import type { Language } from './strings';
 
-// SPEC "Kody alertów".
+// SPEC "Alert codes".
 const alertTexts: Record<number, Record<Language, string>> = {
   0x0101: {
     pl: 'Słuchaj kolejnych komunikatów',

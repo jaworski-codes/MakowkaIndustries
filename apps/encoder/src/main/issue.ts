@@ -6,7 +6,7 @@ export type IssueResult =
   | { ok: true; messageId: number; issuedAt: number; clockBehind: boolean }
   | { ok: false; behindMinutes: number };
 
-// SPEC "Nadawanie": one u16 counter per key, issue time = max(now, last), refuse beyond the clock tolerance.
+// SPEC "Broadcasting": one u16 counter per key, issue time = max(now, last), refuse beyond the clock tolerance.
 export function nextIssue(last: IssueRecord | undefined, now: number): IssueResult {
   const nowMinute = Math.floor(now / 60) * 60;
   if (!last) return { ok: true, messageId: 0, issuedAt: nowMinute, clockBehind: false };

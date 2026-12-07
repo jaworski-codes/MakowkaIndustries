@@ -4,7 +4,7 @@ import { VERSION_TYPE_STATE, splitFrames } from './frame';
 
 /**
  * Region state → signed frames, ready for ggwave (one frame per transmission).
- * `messageId` comes from the encoder's per-key counter (SPEC "Nadawanie"). Throws RangeError on sender errors.
+ * `messageId` comes from the encoder's per-key counter (SPEC "Broadcasting"). Throws RangeError on sender errors.
  */
 export function buildBroadcast(
   state: RegionState,

@@ -1,271 +1,273 @@
-# Fala Konsola (`@fala/encoder`)
+# Fala Console (`@fala/encoder`)
 
-Dokumentacja techniczna aplikacji nadawcy. Jest dla osób, które rozwijają konsolę albo chcą zrozumieć, jak działa w środku.
+Technical documentation of the sender app. It is for people who develop the console or want to understand how it works inside.
 
-## Spis treści
+The console UI is in Polish only. Labels and messages quoted below are given in Polish as they appear on screen, with an English translation.
 
-1. [W skrócie](#1-w-skrócie)
-2. [Uruchomienie](#2-uruchomienie)
-3. [Jak zbudowana jest aplikacja](#3-jak-zbudowana-jest-aplikacja)
-4. [Droga komunikatu: od kliknięcia do dźwięku](#4-droga-komunikatu-od-kliknięcia-do-dźwięku)
-5. [Klucz i podpis](#5-klucz-i-podpis)
-6. [Nadawanie](#6-nadawanie)
-7. [Dane operatora i rejon](#7-dane-operatora-i-rejon)
-8. [Mapa offline](#8-mapa-offline)
-9. [Zabezpieczenia okna](#9-zabezpieczenia-okna)
-10. [Testy](#10-testy)
-11. [Narzędzie wiersza poleceń](#11-narzędzie-wiersza-poleceń)
-12. [Komunikaty błędów](#12-komunikaty-błędów)
-13. [Ograniczenia i plany](#13-ograniczenia-i-plany)
-14. [Słowniczek](#14-słowniczek)
+## Contents
 
-## 1. W skrócie
+1. [In short](#1-in-short)
+2. [Running](#2-running)
+3. [How the app is built](#3-how-the-app-is-built)
+4. [Message path: from click to sound](#4-message-path-from-click-to-sound)
+5. [Key and signature](#5-key-and-signature)
+6. [Broadcasting](#6-broadcasting)
+7. [Operator data and region](#7-operator-data-and-region)
+8. [Offline map](#8-offline-map)
+9. [Window security](#9-window-security)
+10. [Tests](#10-tests)
+11. [Command-line tool](#11-command-line-tool)
+12. [Error messages](#12-error-messages)
+13. [Limitations and plans](#13-limitations-and-plans)
+14. [Glossary](#14-glossary)
 
-Konsola to aplikacja na laptopa dla sztabu kryzysowego. Operator wybiera komunikaty ze słownika i zaznacza na mapie punkty pomocy. Konsola składa z tego **stan rejonu**, podpisuje go kluczem sztabu, dzieli na **ramki** i zamienia je w dźwięk. Telefon z aplikacją Fala odbiera ten dźwięk mikrofonem, sprawdza podpis i pokazuje komunikaty.
+## 1. In short
 
-Najważniejsze założenia:
+The console is a laptop app for a crisis management centre. The operator picks messages from the dictionary and marks aid points on the map. The console turns this into a **region state**, signs it with the centre's key, splits it into **frames** and turns them into sound. A phone with the Fala app picks up this sound with its microphone, checks the signature and shows the messages.
 
-- **Pełny offline.** Konsola nie ma serwera i nie wysyła nic do sieci. Mapa, podpis i generowanie dźwięku działają lokalnie.
-- **Logika protokołu jest w jednym miejscu.** Układ bajtów i kryptografię realizuje `packages/protocol`, a konsola tylko z niego korzysta. Kontrakt opisuje `packages/protocol/SPEC.md`, a decyzje bezpieczeństwa `packages/protocol/SECURITY.md`.
-- **Klucz prywatny nigdy nie trafia do interfejsu.** Podpisuje wyłącznie proces główny aplikacji (patrz [rozdział 3](#3-jak-zbudowana-jest-aplikacja)).
+Key assumptions:
 
-## 2. Uruchomienie
+- **Fully offline.** The console has no server and sends nothing to the network. The map, signing and sound generation all work locally.
+- **Protocol logic lives in one place.** The byte layout and cryptography are implemented by `packages/protocol`, and the console only uses it. The contract is described in `packages/protocol/SPEC.md`, and the security decisions in `packages/protocol/SECURITY.md`.
+- **The private key never reaches the interface.** Only the app's main process signs (see [section 3](#3-how-the-app-is-built)).
 
-Wymagania: Node 22+. Polecenia uruchamia się z katalogu głównego repozytorium.
+## 2. Running
+
+Requirements: Node 22+. Commands are run from the repository root.
 
 ```
-npm install                           # zależności całego monorepo
-npm run map:warsaw -w @fala/encoder   # pobranie mapy offline (raz, wymaga internetu)
-node tools/keys/keygen.mts            # wygenerowanie klucza sztabu (raz, hasło min. 12 znaków)
-npm run dev -w @fala/encoder          # start konsoli w trybie deweloperskim
+npm install                           # dependencies of the whole monorepo
+npm run map:warsaw -w @fala/encoder   # download the offline map (once, needs internet)
+node tools/keys/keygen.mts            # generate the centre's key (once, password of at least 12 characters)
+npm run dev -w @fala/encoder          # start the console in development mode
 ```
 
-- **Mapa** trafia do `apps/encoder/resources/map/` i nie jest w gicie.
-- **Klucz** trafia do `keys/demo.key.enc`, zaszyfrowany hasłem. `keygen` wypisuje też klucz publiczny w formacie hex.
-- **Aplikacja mobilna** ma klucz publiczny sztabu wpisany w `apps/decoder/src/data/trustedKeys.ts` (`keyId: 0`). Po wygenerowaniu nowego klucza trzeba tam podmienić wartość, inaczej telefon odrzuci każdy podpis.
+- **The map** goes to `apps/encoder/resources/map/` and is not in git.
+- **The key** goes to `keys/demo.key.enc`, encrypted with the password. `keygen` also prints the public key in hex.
+- **The mobile app** has the centre's public key hard-coded in `apps/decoder/src/data/trustedKeys.ts` (`keyId: 0`). After generating a new key you have to replace the value there, otherwise the phone will reject every signature.
 
-| Zmienna środowiskowa | Domyślna wartość | Znaczenie |
+| Environment variable | Default | Meaning |
 |---|---|---|
-| `FALA_KEY_FILE` | `<repo>/keys/demo.key.enc` | ścieżka do zaszyfrowanego pliku klucza |
+| `FALA_KEY_FILE` | `<repo>/keys/demo.key.enc` | path to the encrypted key file |
 
-## 3. Jak zbudowana jest aplikacja
+## 3. How the app is built
 
-Konsola jest napisana w **Electronie**, czyli frameworku do aplikacji desktopowych zbudowanych z technologii webowych. Aplikacja Electron składa się z dwóch rodzajów procesów, które celowo mają różne uprawnienia:
+The console is written in **Electron**, a framework for desktop apps built with web technologies. An Electron app consists of two kinds of processes that deliberately have different privileges:
 
-| Część | Co to jest | Co robi w konsoli | Katalog |
+| Part | What it is | What it does in the console | Directory |
 |---|---|---|---|
-| **Proces główny** (*main*) | proces Node.js z dostępem do dysku i systemu | trzyma klucz, podpisuje, generuje dźwięk, serwuje mapę | `src/main/` |
-| **Renderer** | okno aplikacji, czyli strona React | interfejs operatora, odtwarzanie dźwięku | `src/renderer/` |
-| **Preload** | mały skrypt uruchamiany w oknie przed interfejsem | udostępnia oknu 4 ściśle określone funkcje procesu głównego | `src/preload/` |
+| **Main process** (*main*) | a Node.js process with access to the disk and the system | holds the key, signs, generates sound, serves the map | `src/main/` |
+| **Renderer** | the app window, i.e. a React page | operator interface, sound playback | `src/renderer/` |
+| **Preload** | a small script run in the window before the interface | exposes 4 strictly defined main-process functions to the window | `src/preload/` |
 
-Okno nie ma dostępu do dysku ani do klucza. Kiedy potrzebuje coś podpisać, wysyła wiadomość do procesu głównego i czeka na odpowiedź. Ten mechanizm to **IPC** (*inter-process communication*, komunikacja między procesami). Dzięki takiemu podziałowi nawet błąd w interfejsie nie daje dostępu do klucza.
+The window has no access to the disk or the key. When it needs something signed, it sends a message to the main process and waits for the answer. This mechanism is **IPC** (*inter-process communication*). Thanks to this split, even a bug in the interface does not give access to the key.
 
 ```mermaid
 flowchart LR
-  subgraph okno [Renderer: okno aplikacji]
-    UI[Interfejs operatora] --> HB[useBroadcast]
-    HB --> WA[Odtwarzanie dźwięku]
+  subgraph win [Renderer: app window]
+    UI[Operator interface] --> HB[useBroadcast]
+    HB --> WA[Sound playback]
   end
-  subgraph glowny [Proces główny]
-    B[Broadcaster] --> S[Signer: klucz i podpis]
+  subgraph mainproc [Main process]
+    B[Broadcaster] --> S[Signer: key and signature]
     S --> PR["@fala/protocol"]
-    B --> GG[ggwave: ramki na dźwięk]
+    B --> GG[ggwave: frames to sound]
   end
-  HB -- "IPC: przygotuj nadanie" --> B
-  B -- "IPC: dźwięk i podsumowanie" --> HB
+  HB -- "IPC: prepare broadcast" --> B
+  B -- "IPC: sound and summary" --> HB
 ```
 
-### Funkcje dostępne dla okna
+### Functions available to the window
 
-Preload wystawia w oknie obiekt `window.fala` i tylko przez niego okno rozmawia z procesem głównym:
+Preload exposes a `window.fala` object in the window, and the window talks to the main process only through it:
 
-| Funkcja | Kanał IPC | Odpowiedź |
+| Function | IPC channel | Response |
 |---|---|---|
-| `keyStatus()` | `key:status` | czy klucz jest odblokowany |
-| `unlockKey(password)` | `key:unlock` | sukces albo powód odmowy |
-| `lockKey()` | `key:lock` | blokuje klucz i czyści pamięć podręczną nadania |
-| `prepareBroadcast(state, validMinutes)` | `broadcast:prepare` | gotowy dźwięk (`Float32Array`, 48 kHz) z podsumowaniem albo powód odmowy |
+| `keyStatus()` | `key:status` | whether the key is unlocked |
+| `unlockKey(password)` | `key:unlock` | success or the reason for refusal |
+| `lockKey()` | `key:lock` | locks the key and clears the broadcast cache |
+| `prepareBroadcast(state, validMinutes)` | `broadcast:prepare` | ready sound (`Float32Array`, 48 kHz) with a summary, or the reason for refusal |
 
-Proces główny obsługuje tylko wywołania z własnego okna aplikacji. Każde inne dostaje odpowiedź `forbidden`.
+The main process only handles calls from its own app window. Any other call gets the `forbidden` response.
 
-### Układ katalogów
+### Directory layout
 
 ```
 src/
-  main/       proces główny: okno, IPC, klucz, podpis, licznik wiadomości, mapa
-  preload/    most między oknem a procesem głównym
-  renderer/   interfejs React
-    domain/   czyste funkcje: punkty, alerty, rejon, szacowanie czasu nadania
-    state/    stan aplikacji (szkic operatora, nadawanie)
-    hooks/    logika nadawania i odblokowania klucza
-    components/  komponenty w atomic design (CLAUDE.md, rozdział 7)
-  audio/      ggwave: ramki na dźwięk i z powrotem, pliki WAV, CLI
+  main/       main process: window, IPC, key, signing, message counter, map
+  preload/    bridge between the window and the main process
+  renderer/   React interface
+    domain/   pure functions: points, alerts, region, airtime estimate
+    state/    app state (operator draft, broadcasting)
+    hooks/    broadcasting and key unlock logic
+    components/  components in atomic design (CLAUDE.md, section 7)
+  audio/      ggwave: frames to sound and back, WAV files, CLI
 ```
 
-## 4. Droga komunikatu: od kliknięcia do dźwięku
+## 4. Message path: from click to sound
 
-1. **Operator edytuje szkic.** Interfejs trzyma komunikaty, zasięg, tryb ćwiczeń i punkty jako `ConsoleDraft`.
-2. **Szkic staje się stanem rejonu.** Funkcja `toRegionState` usuwa pola potrzebne tylko konsoli (np. nazwę punktu) i zostawia `RegionState`, czyli dokładnie to, co poleci w eterze.
-3. **Okno prosi o nadanie.** `prepareBroadcast(state)` przekazuje stan przez IPC do procesu głównego.
-4. **Proces główny podpisuje.** `buildBroadcast` z `@fala/protocol` koduje stan, dokleja 53-bajtową stopkę z podpisem i dzieli wynik na ramki (do 140 B każda, najwyżej 15 ramek).
-5. **Ramki stają się dźwiękiem.** `framesToSamples` zamienia każdą ramkę na jeden sygnał ggwave w trybie `audible-fastest` (słyszalny, najszybszy), z 0,1 s ciszy między ramkami.
-6. **Okno odtwarza dźwięk** przez WebAudio, raz albo w pętli (patrz [rozdział 6](#6-nadawanie)).
+1. **The operator edits the draft.** The interface keeps messages, range, drill mode and points as a `ConsoleDraft`.
+2. **The draft becomes a region state.** `toRegionState` removes fields needed only by the console (e.g. the point name) and leaves a `RegionState`, i.e. exactly what goes on air.
+3. **The window asks for a broadcast.** `prepareBroadcast(state)` passes the state over IPC to the main process.
+4. **The main process signs.** `buildBroadcast` from `@fala/protocol` encodes the state, appends the 53-byte footer with the signature and splits the result into frames (up to 140 B each, at most 15 frames).
+5. **Frames become sound.** `framesToSamples` turns each frame into one ggwave signal in `audible-fastest` mode (audible, fastest), with 0.1 s of silence between frames.
+6. **The window plays the sound** through WebAudio, once or in a loop (see [section 6](#6-broadcasting)).
 
-## 5. Klucz i podpis
+## 5. Key and signature
 
-Kod: `src/main/signer.ts`, `src/main/issue.ts`, `src/main/signing.ts`.
+Code: `src/main/signer.ts`, `src/main/issue.ts`, `src/main/signing.ts`.
 
-**Odblokowanie.** Klucz jest zapisany na dysku w postaci zaszyfrowanej hasłem. Po podaniu hasła proces główny odszyfrowuje go i trzyma wyłącznie w pamięci. Zablokowanie nadpisuje bajty klucza zerami. Konsola odmawia odblokowania klucza testowego ze `SPEC.md`, bo jego część prywatna jest publiczna i każdy mógłby nim podpisać fałszywy komunikat.
+**Unlocking.** The key is stored on disk encrypted with a password. After the password is entered, the main process decrypts it and keeps it only in memory. Locking overwrites the key bytes with zeros. The console refuses to unlock the test key from `SPEC.md`, because its private part is public and anyone could use it to sign a fake message.
 
-**Numer wiadomości.** Każda nowa wiadomość dostaje kolejny 16-bitowy numer. Telefon rozpoznaje po nim powtórki, więc ten sam numer nie może trafić do dwóch różnych wiadomości:
+**Message number.** Every new message gets the next 16-bit number. The phone recognises repeats by it, so the same number must not go to two different messages:
 
-- Numer i czas wydania ostatniej wiadomości są zapisywane w `<katalog danych aplikacji>/issue-key0.json`, **zanim** ramki trafią do okna. Nawet awaria w trakcie nadawania nie spowoduje ponownego użycia numeru.
-- Zapis jest atomowy: najpierw plik tymczasowy, potem podmiana.
-- Podpisy wykonują się jeden po drugim, w kolejce. Dwa równoczesne żądania nie dostaną tego samego numeru.
-- Po 65 535 licznik wraca do 0.
-- Jeśli plik licznika jest uszkodzony, konsola odmawia podpisu zamiast zaczynać od zera.
+- The number and issue time of the last message are saved in `<app data directory>/issue-key0.json` **before** the frames reach the window. Even a crash during broadcasting will not cause a number to be reused.
+- The write is atomic: first a temporary file, then a swap.
+- Signatures are made one after another, in a queue. Two simultaneous requests will not get the same number.
+- After 65,535 the counter wraps to 0.
+- If the counter file is corrupted, the console refuses to sign instead of starting from zero.
 
-**Czas wydania** jest zaokrąglany w dół do pełnej minuty i nigdy się nie cofa. Jeśli zegar komputera jest więcej niż 300 s za ostatnią podpisaną wiadomością, konsola odmawia podpisu, bo telefony i tak odrzuciłyby taki komunikat. Przy mniejszym cofnięciu podpisuje i ostrzega operatora.
+**The issue time** is rounded down to the full minute and never goes backwards. If the computer clock is more than 300 s behind the last signed message, the console refuses to sign, because phones would reject such a message anyway. With a smaller step back it signs and warns the operator.
 
-**Parametry podpisu:** `keyId = 0`, ważność do wyboru tylko w zakładce „Komunikaty”, pod listą komunikatów: 30 min albo 1 h (domyślnie) (BHL-107). Proces główny przyjmuje tylko te dwie wartości i odrzuca każdą inną, która przyjdzie z okna. Krócej niż 30 min się nie da, bo SPEC każe podpisać nową wiadomość, gdy zostaje < 15 min ważności. Dłużej niż 1 h nie dajemy, bo dłuższa ważność to dłuższe okno, w którym stare, wciąż ważne nagranie może oszukać telefon, który nie słyszał nowszego stanu (THREATS T13). Zmiana ważności działa od następnej podpisanej wiadomości.
+**Signature parameters:** `keyId = 0`, validity selectable only in the „Komunikaty” (Messages) tab, below the message list: 30 min or 1 h (default) (BHL-107). The main process accepts only these two values and rejects any other that comes from the window. Shorter than 30 min is not possible, because SPEC requires signing a new message when < 15 min of validity is left. We do not offer more than 1 h, because longer validity means a longer window in which an old, still valid recording can fool a phone that has not heard the newer state (THREATS T13). A validity change takes effect from the next signed message.
 
-## 6. Nadawanie
+## 6. Broadcasting
 
-Kod: `src/main/broadcast.ts`, `src/renderer/src/hooks/useBroadcast.ts`, `src/renderer/src/domain/airtime.ts`.
+Code: `src/main/broadcast.ts`, `src/renderer/src/hooks/useBroadcast.ts`, `src/renderer/src/domain/airtime.ts`.
 
-### Tryby
+### Modes
 
-| Tryb | Liczba przebiegów | Zachowanie przy zmianie stanu |
+| Mode | Number of passes | Behaviour on state change |
 |---|---|---|
-| **Nadaj 2×** | 2 | zmiana w trakcie nadawania nie trafia do eteru; trzeba nadać ponownie |
-| **Nadawaj w pętli** | do zatrzymania | nowy stan trafia do eteru 2 s po ostatniej edycji |
+| **Nadaj 2×** (Broadcast 2×) | 2 | a change during broadcasting does not go on air; you have to broadcast again |
+| **Nadawaj w pętli** (Broadcast in a loop) | until stopped | the new state goes on air 2 s after the last edit |
 
-**Przebieg** to jednokrotne odtworzenie wszystkich ramek wiadomości. Między przebiegami jest 0,1 s ciszy. Nowa wiadomość zaczyna grać dopiero po zakończeniu bieżącego przebiegu, więc ramki dwóch wiadomości nigdy się nie mieszają.
+A **pass** is one playback of all frames of a message. There is 0.1 s of silence between passes. A new message starts playing only after the current pass ends, so frames of two messages never mix.
 
-### Ponowne użycie podpisu
+### Signature reuse
 
-Proces główny pamięta ostatnio podpisaną wiadomość. Jeśli stan się nie zmienił, a do końca ważności zostało co najmniej 15 minut, oddaje ten sam dźwięk bez ponownego podpisu. Powtórki mają więc identyczne bajty, a nowy numer wiadomości powstaje tylko wtedy, gdy jest naprawdę potrzebny. W trybie pętli okno co 60 s pyta, czy wiadomość wymaga odświeżenia. Gdy ważność się kończy, proces główny podpisuje ją od nowa.
+The main process remembers the last signed message. If the state has not changed and at least 15 minutes of validity are left, it returns the same sound without signing again. Repeats therefore have identical bytes, and a new message number is created only when it is really needed. In loop mode the window asks every 60 s whether the message needs refreshing. When validity runs out, the main process signs it anew.
 
-### Czas nadania
+### Airtime
 
-Konsola szacuje czas nadania na bieżąco wzorem:
+The console estimates airtime live with the formula:
 
 ```
-czas = 0,9 s × liczba ramek + 0,033 s × liczba bajtów w eterze + 0,1 s × (liczba ramek − 1)
+time = 0.9 s × number of frames + 0.033 s × bytes on air + 0.1 s × (number of frames − 1)
 ```
 
-Stałe pochodzą z pomiaru, a nie z protokołu. Pomiar w `docs/bench.md` potwierdził wzór (368 B w 15,3 s) i dał przepływność 164 bit/s.
+The constants come from measurement, not from the protocol. The measurement in `docs/bench.md` confirmed the formula (368 B in 15.3 s) and gave a throughput of 164 bit/s.
 
-| Zawartość | Rozmiar z podpisem | Ramki | Jeden przebieg | Dwa przebiegi |
+| Content | Size with signature | Frames | One pass | Two passes |
 |---|---|---|---|---|
-| 3 punkty | 79 B | 1 | 3,6 s | 7,3 s |
-| 20 punktów | 181 B | 2 | 8,1 s | ok. 16 s |
+| 3 points | 79 B | 1 | 3.6 s | 7.3 s |
+| 20 points | 181 B | 2 | 8.1 s | about 16 s |
 
-**Dlaczego dwa przebiegi.** Telefon składa wiadomość z ramek pochodzących z różnych przebiegów. `SPEC.md` zakłada ok. 6% zgubionych ramek, a przy takiej stracie dwa przebiegi dają co najmniej 99% szans na odbiór. W pomiarze straty wyniosły 0% w ciszy z 1 m i 42,5% przy rozmowie tuż przy mikrofonie telefonu. W hałasie lepiej więc nadawać w pętli.
+**Why two passes.** The phone assembles a message from frames coming from different passes. `SPEC.md` assumes about 6% lost frames, and at that loss rate two passes give at least a 99% chance of reception. In the measurement, loss was 0% in silence at 1 m and 42.5% with people talking right next to the phone's microphone. In noise it is therefore better to broadcast in a loop.
 
-## 7. Dane operatora i rejon
+## 7. Operator data and region
 
-Kod: `src/renderer/src/domain/`, `src/renderer/src/state/`.
+Code: `src/renderer/src/domain/`, `src/renderer/src/state/`.
 
-- **Zapis szkicu.** Wszystko, co ustawi operator, jest zapisywane w `localStorage` (klucz `fala.v3.draft`) i wraca po ponownym uruchomieniu.
-- **Kontrola zapisanych danych.** Przy starcie `parseDraft` sprawdza szkic i odrzuca to, czego protokół nie zakoduje: nieznane i powtórzone kody alertów, nadmiarowe alerty (ponad 15), uszkodzone punkty oraz punkty, przez które stan nie zmieściłby się w 15 ramkach.
-- **Rejon.** Na razie jest jeden i stały: Warszawa, środek (52.2297, 21.0122). Telefon rozróżnia rejony po środku, więc nie może się on zmieniać między wiadomościami.
-- **Zasięg alertów:** 20 km, 52 km, 100 km, 200 km albo cała Polska (`ALERT_RADII` w `domain/region.ts`).
-- **Słownik komunikatów** (`domain/alerts.ts`) jest kopią tabeli ze `SPEC.md`. Docelowo powinien trafić do `packages/protocol`, wspólnego z aplikacją mobilną.
-- **Punkty pomocy** (`domain/points.ts`):
-  - położenie zaokrąglane do 10 m, w promieniu 20 km od środka rejonu
-  - godziny tylko pełne i połówki (kwadranse są odrzucane z komunikatem, nie zaokrąglane)
-  - nazwa punktu zostaje w konsoli i nie trafia do eteru
+- **Saving the draft.** Everything the operator sets is saved in `localStorage` (key `fala.v3.draft`) and comes back after a restart.
+- **Checking saved data.** At startup `parseDraft` checks the draft and drops what the protocol cannot encode: unknown and duplicate alert codes, excess alerts (over 15), corrupted points and points that would make the state not fit in 15 frames.
+- **Region.** For now there is one fixed region: Warsaw, centre (52.2297, 21.0122). The phone tells regions apart by their centre, so it must not change between messages.
+- **Alert range:** 20 km, 52 km, 100 km, 200 km or all of Poland (`ALERT_RADII` in `domain/region.ts`).
+- **The message dictionary** (`domain/alerts.ts`) is a copy of the table in `SPEC.md`. Eventually it should move to `packages/protocol`, shared with the mobile app.
+- **Aid points** (`domain/points.ts`):
+  - position rounded to 10 m, within 20 km of the region centre
+  - hours only on the full hour and half hour (quarter hours are rejected with a message, not rounded)
+  - the point name stays in the console and does not go on air
 
-## 8. Mapa offline
+## 8. Offline map
 
-Kod: `src/main/mapFiles.ts`.
+Code: `src/main/mapFiles.ts`.
 
-Mapa to jeden plik w formacie **PMTiles** (dane OpenStreetMap w stylu Protomaps). Okno nie czyta plików bezpośrednio, więc proces główny udostępnia mapę pod własnym adresem `fala://`, działającym jak mały lokalny serwer plików bez sieci:
+The map is a single file in **PMTiles** format (OpenStreetMap data in the Protomaps style). The window does not read files directly, so the main process serves the map under its own `fala://` address, which works like a small local file server without a network:
 
-- odpowiada fragmentami pliku (nagłówek HTTP `Range`), bo tak czyta mapę biblioteka PMTiles
-- odrzuca ścieżki wychodzące poza katalog mapy (403) i zakresy spoza pliku (416)
+- it responds with parts of the file (HTTP `Range` header), because that is how the PMTiles library reads the map
+- it rejects paths that go outside the map directory (403) and ranges outside the file (416)
 
-Obszar mapy jest ten sam co w aplikacji mobilnej (`tools/map/fetch-map.mjs`).
+The map area is the same as in the mobile app (`tools/map/fetch-map.mjs`).
 
-## 9. Zabezpieczenia okna
+## 9. Window security
 
-Kod: `src/main/index.ts`, `src/renderer/index.html`.
+Code: `src/main/index.ts`, `src/renderer/index.html`.
 
-- **Izolacja kontekstu i piaskownica** (`contextIsolation`, `sandbox`). Kod interfejsu nie ma dostępu do Node.js ani do systemu.
-- **Brak nawigacji.** Okno nie może przejść pod inny adres. Próby otwarcia nowego okna są blokowane, a linki `https:` otwiera przeglądarka systemowa.
-- **Content Security Policy** w `index.html` ogranicza źródła skryptów i zasobów.
+- **Context isolation and sandbox** (`contextIsolation`, `sandbox`). Interface code has no access to Node.js or the system.
+- **No navigation.** The window cannot go to another address. Attempts to open a new window are blocked, and `https:` links are opened by the system browser.
+- **Content Security Policy** in `index.html` restricts script and resource sources.
 
-## 10. Testy
+## 10. Tests
 
 ```
-npm test -w @fala/encoder   # testy konsoli (vitest)
-npm run typecheck           # sprawdzenie typów wszystkich paczek
+npm test -w @fala/encoder   # console tests (vitest)
+npm run typecheck           # type check of all packages
 ```
 
-| Plik | Zakres |
+| File | Scope |
 |---|---|
-| `main/signer.test.ts` | podpis zgodny z kluczem demo, każda dozwolona ważność i odrzucenie innej, złe hasło, brak pliku, licznik po restarcie, cofnięty zegar, równoległe podpisy, uszkodzony licznik, odrzucenie klucza testowego, blokada |
-| `main/issue.test.ts` | numeracja od 0, przejście licznika przez 65 535, czas wydania bez cofania, granica 300 s |
-| `main/broadcast.test.ts` | dźwięk dekoduje się do poprawnie podpisanych ramek, brak ponownego podpisu tego samego stanu, ponowny podpis przed końcem ważności (także dla 30 min), nowa ważność dopiero od następnego podpisu, równoległe żądania |
-| `audio/audio.test.ts` | ramki → WAV → ramki bez zmian bitu, pętla słyszalna w każdym przebiegu, czas zgodny ze wzorem, odrzucenie ramek ponad 140 B |
-| `domain/airtime.test.ts` | szacunek zgodny z tabelą czasów w `SPEC.md`, 12 punktów w 1 ramce, 13 w 2 |
-| `domain/draft.test.ts` | kontrola zapisanego szkicu |
-| `domain/points.test.ts` | zaokrąglanie położenia, limit 20 km, godziny, usuwanie pól konsoli |
-| `domain/alerts.test.ts` | grupowanie słownika komunikatów |
+| `main/signer.test.ts` | signature matching the demo key, every allowed validity and rejection of any other, wrong password, missing file, counter after restart, clock set back, parallel signing, corrupted counter, rejection of the test key, locking |
+| `main/issue.test.ts` | numbering from 0, counter wrap past 65,535, issue time never going back, the 300 s boundary |
+| `main/broadcast.test.ts` | sound decodes to correctly signed frames, no re-signing of the same state, re-signing before validity ends (also for 30 min), new validity only from the next signature, parallel requests |
+| `audio/audio.test.ts` | frames → WAV → frames without a bit changed, loop audible in every pass, time matching the formula, rejection of frames over 140 B |
+| `domain/airtime.test.ts` | estimate matching the airtime table in `SPEC.md`, 12 points in 1 frame, 13 in 2 |
+| `domain/draft.test.ts` | checking the saved draft |
+| `domain/points.test.ts` | position rounding, 20 km limit, hours, removal of console-only fields |
+| `domain/alerts.test.ts` | grouping of the message dictionary |
 
-Testy obejmują cały tor bez głośnika: stan → podpis → dźwięk → dekodowanie → weryfikacja. Odbiór przez powietrze mierzy osobno `docs/bench.md`.
+The tests cover the whole path without a speaker: state → signature → sound → decoding → verification. Over-the-air reception is measured separately in `docs/bench.md`.
 
-## 11. Narzędzie wiersza poleceń
+## 11. Command-line tool
 
-Do pracy z dźwiękiem bez uruchamiania konsoli:
+For working with sound without starting the console:
 
 ```
-npm run audio -w @fala/encoder -- wav <plik.wav> <ramka-hex>...   # zapis jednego przebiegu do pliku WAV
-npm run audio -w @fala/encoder -- play <ramka-hex>...             # odtwarzanie w pętli (tylko macOS)
-npm run audio -w @fala/encoder -- decode <plik.wav>               # odczyt ramek z nagrania
+npm run audio -w @fala/encoder -- wav <file.wav> <frame-hex>...   # write one pass to a WAV file
+npm run audio -w @fala/encoder -- play <frame-hex>...             # play in a loop (macOS only)
+npm run audio -w @fala/encoder -- decode <file.wav>               # read frames from a recording
 ```
 
-## 12. Komunikaty błędów
+## 12. Error messages
 
-Przy odmowie proces główny zwraca do okna `{ ok: false, reason }`, a konsola pokazuje `reason` operatorowi:
+On refusal the main process returns `{ ok: false, reason }` to the window, and the console shows `reason` to the operator:
 
-| Komunikat | Przyczyna | Co zrobić |
+| Message | Cause | What to do |
 |---|---|---|
-| „Brak pliku klucza” | nie ma pliku z `FALA_KEY_FILE` ani `keys/demo.key.enc` | uruchomić `keygen` albo ustawić ścieżkę |
-| „Złe hasło albo uszkodzony plik klucza” | nie udało się odszyfrować klucza | podać poprawne hasło |
-| „To publiczny klucz testowy ze SPEC” | odblokowano klucz testowy | użyć klucza z `keygen` |
-| „Klucz jest zablokowany” | próba nadania bez odblokowania | odblokować klucz |
-| „Zapisany licznik wiadomości jest uszkodzony” | plik `issue-key0.json` ma złą zawartość | naprawić albo świadomie usunąć plik |
-| „Zegar komputera jest N min za…” | zegar cofnięty o ponad 300 s | poprawić zegar |
-| „Stanu rejonu nie da się zakodować” | np. stan nie mieści się w 15 ramkach | usunąć część punktów lub komunikatów |
-| „Nie da się zapisać licznika” | błąd zapisu na dysku | sprawdzić uprawnienia i wolne miejsce |
+| „Brak pliku klucza” (No key file) | there is no file at `FALA_KEY_FILE` nor `keys/demo.key.enc` | run `keygen` or set the path |
+| „Złe hasło albo uszkodzony plik klucza” (Wrong password or corrupted key file) | the key could not be decrypted | enter the correct password |
+| „To publiczny klucz testowy ze SPEC” (This is the public test key from SPEC) | the test key was unlocked | use a key from `keygen` |
+| „Klucz jest zablokowany” (The key is locked) | broadcast attempted without unlocking | unlock the key |
+| „Zapisany licznik wiadomości jest uszkodzony” (The saved message counter is corrupted) | the `issue-key0.json` file has bad contents | fix it or delete the file deliberately |
+| „Zegar komputera jest N min za…” (The computer clock is N min behind…) | clock set back by more than 300 s | fix the clock |
+| „Stanu rejonu nie da się zakodować” (The region state cannot be encoded) | e.g. the state does not fit in 15 frames | remove some points or messages |
+| „Nie da się zapisać licznika” (The counter cannot be saved) | disk write error | check permissions and free space |
 
-## 13. Ograniczenia i plany
+## 13. Limitations and plans
 
-- **Jeden rejon i jeden klucz.** Licznik wiadomości jest lokalny, więc jednym kluczem może podpisywać tylko jedna konsola.
-- **Strefy** (np. obszar zalewowy) protokół już obsługuje, ale konsola jeszcze ich nie rysuje.
-- **Brak instalatora.** Konsolę uruchamia się z repozytorium.
+- **One region and one key.** The message counter is local, so only one console can sign with a given key.
+- **Zones** (e.g. a flood area) are already supported by the protocol, but the console does not draw them yet.
+- **No installer.** The console is run from the repository.
 
-W przyszłości planujemy dodać:
+Planned for the future:
 
-- **Jasny motyw.** Dziś konsola ma tylko ciemny motyw. Planujemy przełącznik motywu jasnego, przydatny np. w jasno oświetlonym pomieszczeniu sztabu. Kolory pochodzą z design tokenów (`packages/tokens`, wczytywane przez `renderer/src/styles/applyTokens.ts`), więc jasny motyw to głównie drugi zestaw tokenów i przełącznik w interfejsie. Osobno trzeba przygotować jasną wersję stylu mapy (`renderer/src/map/style.ts`, `styles/map.css`), bo ma własne kolory zapisane na stałe.
+- **Light theme.** Today the console has only a dark theme. We plan a light theme switch, useful e.g. in a brightly lit operations room. Colours come from design tokens (`packages/tokens`, loaded by `renderer/src/styles/applyTokens.ts`), so a light theme is mostly a second set of tokens and a switch in the interface. A light version of the map style (`renderer/src/map/style.ts`, `styles/map.css`) has to be prepared separately, because it has its own hard-coded colours.
 
-## 14. Słowniczek
+## 14. Glossary
 
-| Pojęcie | Znaczenie |
+| Term | Meaning |
 |---|---|
-| Electron | framework do aplikacji desktopowych z technologii webowych (HTML, JS, React) |
-| Proces główny (main) | część aplikacji z dostępem do dysku i systemu; w konsoli trzyma klucz i podpisuje |
-| Renderer | okno aplikacji, czyli interfejs React; bez dostępu do dysku i klucza |
-| Preload | skrypt, który udostępnia oknu wybrane funkcje procesu głównego |
-| IPC | komunikacja między procesami: okno wysyła żądanie, proces główny odpowiada |
-| ggwave | biblioteka zamieniająca bajty na dźwięk i z powrotem |
-| Ramka | fragment wiadomości nadawany jednym sygnałem, do 140 B |
-| Przebieg | jednokrotne odtworzenie wszystkich ramek wiadomości |
-| Stan rejonu | komplet tego, co obowiązuje w rejonie: komunikaty, zasięg, tryb ćwiczeń, punkty |
-| Stopka | 53 bajty na końcu wiadomości: ID klucza, czas wydania, ważność, podpis BLS12-381 |
-| Numer wiadomości | kolejny 16-bitowy numer, po którym telefon rozpoznaje powtórki |
-| Ważność | czas, przez jaki telefon uznaje wiadomość za aktualną (w konsoli 30 min albo 1 h) |
-| PMTiles | format mapy offline zapisanej w jednym pliku |
-| WebAudio | interfejs przeglądarki do odtwarzania dźwięku |
+| Electron | a framework for desktop apps built with web technologies (HTML, JS, React) |
+| Main process (main) | the part of the app with access to the disk and the system; in the console it holds the key and signs |
+| Renderer | the app window, i.e. the React interface; no access to the disk or the key |
+| Preload | a script that exposes selected main-process functions to the window |
+| IPC | inter-process communication: the window sends a request, the main process replies |
+| ggwave | a library that turns bytes into sound and back |
+| Frame | a part of a message sent as one signal, up to 140 B |
+| Pass | one playback of all frames of a message |
+| Region state | everything in force in a region: messages, range, drill mode, points |
+| Footer | 53 bytes at the end of a message: key ID, issue time, validity, BLS12-381 signature |
+| Message number | the next 16-bit number, by which the phone recognises repeats |
+| Validity | how long the phone treats a message as current (30 min or 1 h in the console) |
+| PMTiles | an offline map format stored in a single file |
+| WebAudio | the browser interface for playing sound |

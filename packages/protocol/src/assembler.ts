@@ -17,7 +17,7 @@ interface Buffer {
 }
 
 /**
- * Joins frames from any repeat of a broadcast (SPEC "Odbiór" steps 1–3).
+ * Joins frames from any repeat of a broadcast (SPEC "Receiving" steps 1–3).
  * Frame numbers are unsigned: a tampered number only produces a wrong join, which verify() rejects (T9).
  */
 export class Assembler {

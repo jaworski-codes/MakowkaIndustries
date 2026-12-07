@@ -157,7 +157,7 @@ describe('frames', () => {
     expect(buildBroadcast(state, v.messageId, SIGN, SK).map(toHex)).toEqual(v.frames);
   });
 
-  it('parseFrame rejections (SPEC "Odbiór" step 1)', () => {
+  it('parseFrame rejections (SPEC "Receiving" step 1)', () => {
     const [f1, f2] = frames(TEST_VECTORS.v3);
     const mod = (f: Uint8Array, i: number, b: number) => { const c = f.slice(); c[i] = b; return c; };
     expect(parseFrame(f1.subarray(0, 4))).toEqual({ ok: false, reason: 'too_short' });

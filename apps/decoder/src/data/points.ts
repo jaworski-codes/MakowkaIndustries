@@ -14,7 +14,7 @@ export type PointKind =
   | 'assembly'
   | 'other';
 
-// SPEC "Typy punktów": index = type code; 0 and 10..255 are reserved and shown as "other".
+// SPEC "Point types": index = type code; 0 and 10..255 are reserved and shown as "other".
 const kindsByType: PointKind[] = [
   'other',
   'water',
