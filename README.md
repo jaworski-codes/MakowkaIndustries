@@ -1,62 +1,64 @@
 # Fala
 
-Zweryfikowane komunikaty kryzysowe przez dźwięk.
+> This project was prepared for the BHL hackathon.
 
-Gdy nie ma sieci komórkowej ani internetu, Fala nadaje stan rejonu (alerty, strefy, punkty pomocy) jako dźwięk: radio FM, z laptopa, przez dowolny głośnik albo megafon. Telefon słucha mikrofonem, składa ramki, sprawdza podpis i pokazuje komunikat na mapie offline. Nie ma serwera ani kanału zwrotnego.
+Verified crisis messages over sound.
 
-Nadawać może każdy, kto ma głośnik, więc odbiorca nie ufa temu, co usłyszał. Każda wiadomość ma podpis BLS12-381 (53 B stopki: ID klucza, czas wydania, ważność, podpis). Aplikacja pokazuje treść tylko ze statusem `verified`. Podróbki, zmienione bajty, przeterminowane nagrania i powtórki są odrzucane bez pokazywania treści.
+When there is no cellular network or internet, Fala broadcasts the state of a region (alerts, zones, aid points) as sound: over FM radio, from a laptop, through any speaker or megaphone. The phone listens with its microphone, assembles the frames, checks the signature and shows the message on an offline map. There is no server and no return channel.
 
-## Jak to działa
+Anyone with a speaker can broadcast, so the receiver does not trust what it hears. Every message carries a BLS12-381 signature (a 53 B footer: key ID, issue time, validity, signature). The app shows content only with the `verified` status. Forgeries, altered bytes, expired recordings and replays are rejected without showing their content.
+
+## How it works
 
 ```
-konsola nadawcy (Electron)          eter                     telefon (Expo, iOS)
-stan rejonu → treść → podpis  ──►  ggwave (≤140 B/ramkę)  ──►  mikrofon → ggwave (Swift/C++)
-           → ramki → audio          głośnik / radio              → ramki → Assembler → verify() → mapa
+sender console (Electron)                air                         phone (Expo, iOS)
+region state → content → signature  ──►  ggwave (≤140 B/frame)  ──►  mic → ggwave (Swift/C++)
+             → frames → audio            speaker / radio             → frames → Assembler → verify() → map
 ```
 
-Format bajtów jest kontraktem obu stron i siedzi w `packages/protocol/SPEC.md` razem z wektorami testowymi. Przepływność toru akustycznego zmierzona w `docs/bench.md` to ok. 164 bit/s z 1 m. W ciszy straty ramek wynoszą 0%, a przy rozmowie obok mikrofonu ok. 40%.
+The byte format is the contract between both sides and lives in `packages/protocol/SPEC.md` together with the test vectors. The throughput of the acoustic path measured in `docs/bench.md` is about 164 bit/s at 1 m. Frame loss is 0% in silence and about 40% with people talking next to the microphone.
 
-## Struktura
+## Structure
 
 ```
 packages/
-  protocol/        ramki, treść STAN, kodek punktów, podpis i weryfikacja, składanie ramek; bez Node/RN/audio
-    README.md      jak działa kodek: nadawanie i odbiór
-    SPEC.md        kontrakt: układ bajtów, statusy verify(), wektory testowe
-    SECURITY.md    dlaczego tak zabezpieczamy (decyzje i ich historia)
-    THREATS.md     model zagrożeń: ataki T1…, obrona i test dla każdego
-  tokens/          design tokeny (kolory, typografia) encodera; decoder ma kopię w src/theme/
+  protocol/        frames, STATE content, point codec, signing and verification, frame assembly; no Node/RN/audio
+    README.md      how the codec works: broadcasting and receiving
+    SPEC.md        contract: byte layout, verify() statuses, test vectors
+    SECURITY.md    why we secure it this way (decisions and their history)
+    THREATS.md     threat model: attacks T1…, defence and test for each
+  tokens/          design tokens (colours, typography) for the encoder; the decoder has a copy in src/theme/
 apps/
-  encoder/         konsola nadawcy: Electron + React, mapa rejonu, podpis, nadawanie przez ggwave
-    src/main/      podpis i nadawanie (proces główny)
-    src/renderer/  UI konsoli
-    src/audio/     ggwave → WAV/głośnik, CLI
-  decoder/         aplikacja odbiorcy: Expo / React Native (iOS dev build)
-    modules/mic/   natywny moduł Expo (Swift + ggwave C++): tylko audio → bajty
-    src/           ekrany w atomic design, hooki, mapa MapLibre offline
+  encoder/         sender console: Electron + React, region map, signing, broadcasting via ggwave
+    src/main/      signing and broadcasting (main process)
+    src/renderer/  console UI
+    src/audio/     ggwave → WAV/speaker, CLI
+  decoder/         receiver app: Expo / React Native (iOS dev build)
+    modules/mic/   native Expo module (Swift + ggwave C++): audio → bytes only
+    src/           atomic design screens, hooks, offline MapLibre map
 tools/
-  bench/           generator WAV i analiza logów do pomiarów toru akustycznego
-  keys/            generowanie klucza demo (zaszyfrowany hasłem, poza repo)
-  map/             pobieranie i wycinanie mapy offline
-docs/bench.md      wyniki pomiarów
+  bench/           WAV generator and log analysis for acoustic path measurements
+  keys/            demo key generation (password-encrypted, outside the repo)
+  map/             downloading and cutting the offline map
+docs/bench.md      measurement results
 ```
 
-Cała logika protokołu i kryptografii jest tylko w `packages/protocol`. Aplikacje z niej korzystają, a natywny moduł nie parsuje ramek.
+All protocol and cryptography logic lives only in `packages/protocol`. The apps use it, and the native module does not parse frames.
 
-## Uruchomienie
+## Running
 
-Wymaga Node 22+. Do decodera potrzebne są Xcode i iPhone podłączony kablem.
+Requires Node 22+. The decoder needs Xcode and an iPhone connected by cable.
 
 ```
-npm install                          # cały monorepo
-npm test                             # testy (protocol, encoder)
-npm run typecheck                    # wszystkie paczki
-node tools/keys/keygen.mts           # klucz demo → keys/demo.key.enc (raz)
-npm run map:warsaw -w @fala/encoder  # mapa offline dla konsoli (raz, potrzebny internet)
-npm run dev -w @fala/encoder         # konsola; klucz z keys/demo.key.enc albo ze ścieżki w FALA_KEY_FILE
-npm run ios:device -w @fala/decoder  # build przez Xcode i instalacja na iPhonie
+npm install                          # whole monorepo
+npm test                             # tests (protocol, encoder)
+npm run typecheck                    # all packages
+node tools/keys/keygen.mts           # demo key → keys/demo.key.enc (once)
+npm run map:warsaw -w @fala/encoder  # offline map for the console (once, needs internet)
+npm run dev -w @fala/encoder         # console; key from keys/demo.key.enc or the path in FALA_KEY_FILE
+npm run ios:device -w @fala/decoder  # build with Xcode and install on the iPhone
 ```
 
-Klucze prywatne nigdy nie trafiają do repo (`*.key`, `*.key.enc` i `keys/` są w `.gitignore`).
+Private keys never go into the repo (`*.key`, `*.key.enc` and `keys/` are in `.gitignore`).
 
-Dokumentacja techniczna konsoli nadawcy: `apps/encoder/README.md`, aplikacji mobilnej: `apps/decoder/README.md`.
+Technical documentation of the sender console: `apps/encoder/README.md`; of the mobile app: `apps/decoder/README.md`.

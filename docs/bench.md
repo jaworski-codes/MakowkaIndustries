@@ -1,39 +1,39 @@
 # Bench: speaker → iPhone mic (BHL-90)
 
-Pomiar skuteczności i przepływności toru akustycznego Fali: głośnik komputera → powietrze → mikrofon iPhone'a → natywny moduł ggwave → `packages/protocol`. Bez radia i bez sieci; Metro służy tylko do zbierania logów.
+Measurement of the success rate and throughput of Fala's acoustic path: computer speaker → air → iPhone microphone → native ggwave module → `packages/protocol`. No radio and no network; Metro is used only to collect logs.
 
-## Metoda
+## Method
 
-- **Sygnał.** Jeden przebieg to wektory 2–4 ze `SPEC.md`: 4 ramki (81, 140, 57 i 90 B), czyli 3 wiadomości (dwie jednoramkowe i jedna dwuramkowa), z przerwą 0,1 s między ramkami i 1 s między przebiegami. Jeden przebieg trwa 15,3 s.
-- **Odbiór.** Decoder (dev build) loguje każdą ramkę w hex z czasem i poziomem sygnału (`[fala] frame …`), a każdą wykrytą, ale nieodczytaną transmisję jako `[fala] undecoded …`.
-- **Analiza.** Ramki odebrane łączymy z wysłanymi po treści (zegary telefonu i komputera nie są zsynchronizowane). Wiadomości składa `Assembler`, a `verify()` sprawdza je kluczem testowym ze SPEC. Każde powtórzenie liczy się osobno.
-- **Definicje.** Ramka stracona = wysłana − odebrana z dokładnie tymi samymi bajtami. Przepływność netto = poprawne bajty ramek × 8 / czas od pierwszej do ostatniej linii logu.
+- **Signal.** One pass is vectors 2–4 from `SPEC.md`: 4 frames (81, 140, 57 and 90 B), i.e. 3 messages (two single-frame and one two-frame), with 0.1 s gaps between frames and 1 s between passes. One pass takes 15.3 s.
+- **Receiving.** The decoder (dev build) logs every frame in hex with a timestamp and signal level (`[fala] frame …`), and every transmission that was detected but not decoded as `[fala] undecoded …`.
+- **Analysis.** Received frames are matched to sent ones by content (the phone and computer clocks are not synchronised). Messages are assembled by `Assembler`, and `verify()` checks them with the SPEC test key. Every repeat counts separately.
+- **Definitions.** Lost frame = sent − received with exactly the same bytes. Net throughput = correct frame bytes × 8 / time from the first to the last log line.
 
 ```
 B="node --experimental-transform-types --import ./tools/bench/ts-hook.mjs tools/bench"
-$B/make-wav.mts 30 local/bench-30.wav         # plik do odtworzenia (local/ jest w .gitignore, WAV ma ok. 88 MB)
-$B/analyze.mts local/<log z Metro> 30         # wyniki
+$B/make-wav.mts 30 local/bench-30.wav         # file to play (local/ is in .gitignore, the WAV is about 88 MB)
+$B/analyze.mts local/<Metro log> 30           # results
 ```
 
-## Wyniki: 1 m, 30 przebiegów (2026-12-06, 06:33–06:41)
+## Results: 1 m, 30 passes (2026-12-06, 06:33–06:41)
 
-Telefon 1 m od głośnika. Przez pierwsze 20 przebiegów w pomieszczeniu była cisza. Przez ostatnie 10 przebiegów ktoś prowadził rozmowę bezpośrednio przy mikrofonie telefonu. Głośności i modelu głośnika nie zanotowano.
+Phone 1 m from the speaker. For the first 20 passes the room was quiet. For the last 10 passes someone was talking right next to the phone's microphone. Volume and speaker model were not recorded.
 
-| Odcinek | Ramki odebrane | Straty | `undecoded` | Średni peak |
+| Segment | Frames received | Loss | `undecoded` | Mean peak |
 |---|---|---|---|---|
-| przebiegi 1–20, cisza | 80/80 | **0%** | 1 | −27,0 dBFS |
-| przebiegi 21–30, rozmowa przy mikrofonie | 23/40 | **42,5%** | 6 | −25,3 dBFS |
-| razem | 103/120 | 14,2% | 7 | |
+| passes 1–20, silence | 80/80 | **0%** | 1 | −27.0 dBFS |
+| passes 21–30, talking next to the mic | 23/40 | **42.5%** | 6 | −25.3 dBFS |
+| total | 103/120 | 14.2% | 7 | |
 
-- **Ramki z błędnymi bajtami: 0.** ggwave nie oddał ani jednej przekłamanej ramki: ramka dociera cała albo wcale. Weryfikacja nie odrzuciła żadnej złożonej wiadomości (76 `verified`, 0 odrzuconych).
-- **Na ramkę (cały pomiar):** 81 B: 25/30, 140 B: 24/30, 57 B: 27/30, 90 B: 27/30. Przy 30 próbach to za mało, żeby wiązać straty z długością ramki.
-- **Przepływność netto:** 164 bit/s w całym pomiarze. Bez strat górna granica dla tego sygnału to ok. 180 bit/s (368 B w 16,3 s z przerwą między przebiegami).
-- **Czas do pierwszej wiadomości: niezmierzony.** Skrypt liczy czas i przepływność od pierwszej odczytanej ramki, nie od startu nadawania, bo log nie ma czasu startu z nadajnika. Gdy pierwsza ramka to wiadomość jednoramkowa, wychodzi 0,0 s; gdyby zginęły pierwsze ramki, czas wyszedłby krótszy, a przepływność trochę wyższa. Tutaj pierwsza ramka przebiegu 1 dotarła, ale czas liczony od jej końca pomija jej trwanie (ok. 2,5 s z 459 s), więc przepływność jest zawyżona o niecały 1%.
-- **`undecoded` nie zawsze oznacza stratę.** W ciszy była 1 taka linia przy komplecie 80/80 ramek, więc ggwave czasem wykrywa transmisję w samym hałasie.
+- **Frames with wrong bytes: 0.** ggwave did not return a single corrupted frame: a frame arrives whole or not at all. Verification did not reject any assembled message (76 `verified`, 0 rejected).
+- **Per frame (whole measurement):** 81 B: 25/30, 140 B: 24/30, 57 B: 27/30, 90 B: 27/30. With 30 attempts this is too few to link loss to frame length.
+- **Net throughput:** 164 bit/s over the whole measurement. Without loss the upper bound for this signal is about 180 bit/s (368 B in 16.3 s including the gap between passes).
+- **Time to first message: not measured.** The script counts time and throughput from the first decoded frame, not from the start of broadcasting, because the log has no start time from the transmitter. When the first frame is a single-frame message, the result is 0.0 s; if the first frames were lost, the time would come out shorter and the throughput slightly higher. Here the first frame of pass 1 arrived, but counting from its end leaves out its duration (about 2.5 s of 459 s), so the throughput is overstated by less than 1%.
+- **`undecoded` does not always mean a loss.** In silence there was 1 such line with all 80/80 frames received, so ggwave sometimes detects a transmission in plain noise.
 
-## Wnioski
+## Conclusions
 
-- **Przy 1 m w ciszy tor działa bez strat** (80/80). To mniej niż „~6% strat na ramkę” zapisane w SPEC, ale przy 80 próbach przedział niepewności jest szeroki (do ok. 4,5% strat przy 95% ufności), więc wartości w SPEC nie zmieniamy.
-- **Mowa przy mikrofonie jest głównym zagrożeniem dla odbioru.** Pasmo AUDIBLE_FASTEST pokrywa się z pasmem mowy. Przy rozmowie przy telefonie strata sięga ok. 40%. Obronę dają powtórzenia: składanie ramek z różnych przebiegów sprawia, że wiadomość i tak dociera, tylko później.
-- **Zalecenie operacyjne:** telefon w odległości do 1 m od głośnika i bez rozmowy przy mikrofonie w trakcie odbioru. Innych odległości i stałego szumu w tle nie mierzyliśmy, więc nie składamy obietnic poza tym zakresem.
+- **At 1 m in silence the path works without loss** (80/80). That is less than the "~6% loss per frame" written in SPEC, but with 80 attempts the uncertainty interval is wide (up to about 4.5% loss at 95% confidence), so we do not change the value in SPEC.
+- **Speech next to the microphone is the main threat to reception.** The AUDIBLE_FASTEST band overlaps the speech band. With people talking next to the phone, loss reaches about 40%. Repeats are the defence: assembling frames from different passes means the message still arrives, just later.
+- **Operational recommendation:** the phone within 1 m of the speaker and no talking next to the microphone while receiving. We did not measure other distances or constant background noise, so we make no promises outside this range.
 
