@@ -45,7 +45,7 @@ export function useRegionStates(): RegionStates {
     return () => clearInterval(id);
   }, []);
 
-  // TODO: persist markers and shown states in one write (SPEC "Odbiór" step 4, THREATS T13).
+  // TODO: persist markers and shown states in one write (SPEC "Receiving" step 4, THREATS T13).
   const onFrame = useCallback((frame: Uint8Array) => {
     receiver.current ??= new Receiver({ trustedKeys });
     const now = nowSeconds();

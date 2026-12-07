@@ -1,245 +1,248 @@
 # Fala (`@fala/decoder`)
 
-Dokumentacja techniczna aplikacji mobilnej odbiorcy. Jest dla osób, które rozwijają aplikację albo chcą zrozumieć, jak działa w środku.
+Technical documentation of the receiver's mobile app. It is for people who develop the app or want to understand how it works inside.
 
-## Spis treści
+The app's default language is Polish. UI labels below are quoted from its English version (see [section 10](#10-languages-and-dictionaries)).
 
-1. [W skrócie](#1-w-skrócie)
-2. [Uruchomienie](#2-uruchomienie)
-3. [Jak zbudowana jest aplikacja](#3-jak-zbudowana-jest-aplikacja)
-4. [Droga komunikatu: od dźwięku do ekranu](#4-droga-komunikatu-od-dźwięku-do-ekranu)
-5. [Natywny moduł mikrofonu](#5-natywny-moduł-mikrofonu)
-6. [Stan rejonów i historia](#6-stan-rejonów-i-historia)
-7. [Co widzi użytkownik](#7-co-widzi-użytkownik)
-8. [Zaufane klucze i reguły wyświetlania](#8-zaufane-klucze-i-reguły-wyświetlania)
-9. [Mapa offline i pozycja](#9-mapa-offline-i-pozycja)
-10. [Języki i słowniki](#10-języki-i-słowniki)
-11. [Testy i pomiary](#11-testy-i-pomiary)
-12. [Ograniczenia i luki](#12-ograniczenia-i-luki)
-13. [Słowniczek](#13-słowniczek)
+## Contents
 
-## 1. W skrócie
+1. [In short](#1-in-short)
+2. [Running](#2-running)
+3. [How the app is built](#3-how-the-app-is-built)
+4. [Message path: from sound to screen](#4-message-path-from-sound-to-screen)
+5. [Native microphone module](#5-native-microphone-module)
+6. [Region states and history](#6-region-states-and-history)
+7. [What the user sees](#7-what-the-user-sees)
+8. [Trusted keys and display rules](#8-trusted-keys-and-display-rules)
+9. [Offline map and position](#9-offline-map-and-position)
+10. [Languages and dictionaries](#10-languages-and-dictionaries)
+11. [Tests and measurements](#11-tests-and-measurements)
+12. [Limitations and gaps](#12-limitations-and-gaps)
+13. [Glossary](#13-glossary)
 
-Aplikacja działa na iPhonie. Po naciśnięciu „Nasłuchuj” słucha mikrofonem sygnałów nadawanych przez konsolę sztabu i składa z nich wiadomości. Sprawdza podpis i pokazuje zweryfikowany **stan rejonu**, czyli alerty i punkty pomocy, na mapie offline.
+## 1. In short
 
-Najważniejsze założenia:
+The app runs on an iPhone. After "Listen" is pressed, it listens with the microphone for signals broadcast by the crisis centre's console and assembles messages from them. It checks the signature and shows the verified **region state**, i.e. alerts and aid points, on an offline map.
 
-- **Pełny offline.** Aplikacja nie ma serwera i nie wysyła nic do sieci. Mapa jest zapisana w aplikacji, a GPS działa bez internetu.
-- **Logika protokołu jest w jednym miejscu.** Składanie ramek, weryfikację podpisu i dekodowanie treści realizuje `packages/protocol` (klasa `Receiver`). Aplikacja tylko przekazuje mu bajty i pokazuje wynik. Kontrakt opisuje `packages/protocol/SPEC.md`.
-- **Natywny moduł zamienia dźwięk na bajty i nic więcej.** Swift i ggwave nie parsują ramek.
-- **Treść bez statusu `verified` nigdy nie trafia na ekran** (patrz [rozdział 8](#8-zaufane-klucze-i-reguły-wyświetlania)).
-- **Nie ma alarmu.** Aplikacja nie wydaje dźwięku, nie wibruje i nie wysyła powiadomień. Odbiór działa tylko wtedy, gdy aplikacja jest otwarta, a użytkownik nacisnął „Nasłuchuj”.
+Key assumptions:
 
-## 2. Uruchomienie
+- **Fully offline.** The app has no server and sends nothing to the network. The map is stored in the app, and GPS works without internet.
+- **Protocol logic lives in one place.** Frame assembly, signature verification and content decoding are implemented by `packages/protocol` (the `Receiver` class). The app only passes bytes to it and shows the result. The contract is described in `packages/protocol/SPEC.md`.
+- **The native module turns sound into bytes and nothing more.** Swift and ggwave do not parse frames.
+- **Content without the `verified` status never reaches the screen** (see [section 8](#8-trusted-keys-and-display-rules)).
+- **There is no alarm.** The app makes no sound, does not vibrate and sends no notifications. Receiving works only while the app is open and the user has pressed "Listen".
 
-Wymagania: Node 22+, Xcode, iPhone podłączony kablem. Aplikacja ma natywny moduł, więc **nie działa w Expo Go**. Potrzebny jest dev build.
+## 2. Running
+
+Requirements: Node 22+, Xcode, an iPhone connected by cable. The app has a native module, so it **does not work in Expo Go**. A dev build is needed.
 
 ```
-npm install                           # z katalogu głównego repozytorium
-npm run ios:device -w @fala/decoder   # prebuild, build w Xcode i instalacja na iPhonie
-npm run typecheck -w @fala/decoder    # sprawdzenie typów
+npm install                           # from the repository root
+npm run ios:device -w @fala/decoder   # prebuild, Xcode build and install on the iPhone
+npm run typecheck -w @fala/decoder    # type check
 ```
 
-- Katalog `ios/` generuje `expo prebuild` i nie jest w gicie (`.gitignore`).
-- Z darmowym Apple ID instalacja jest ważna 7 dni.
-- Klucz publiczny sztabu jest wpisany w `src/data/trustedKeys.ts`. Po wygenerowaniu nowego klucza w konsoli (`tools/keys/keygen.mts`) trzeba tam podmienić wartość, inaczej każdy komunikat dostanie `invalid`.
+- The `ios/` directory is generated by `expo prebuild` and is not in git (`.gitignore`).
+- With a free Apple ID the install is valid for 7 days.
+- The crisis centre's public key is hard-coded in `src/data/trustedKeys.ts`. After generating a new key in the console (`tools/keys/keygen.mts`) you have to replace the value there, otherwise every message gets `invalid`.
 
-| Element | Wartość |
+| Item | Value |
 |---|---|
 | Bundle ID | `pl.bhl.fala.decoder` |
-| Minimalny iOS (moduł `Mic`) | 16.4 |
-| Orientacja, motyw | pionowa, tylko ciemny |
-| Uprawnienia | mikrofon (`NSMicrophoneUsageDescription`), lokalizacja „w trakcie używania” |
-| `UIFileSharingEnabled` | tak: nagrania debugowe w `Documents/` są widoczne w Finderze |
+| Minimum iOS (`Mic` module) | 16.4 |
+| Orientation, theme | portrait, dark only |
+| Permissions | microphone (`NSMicrophoneUsageDescription`), location "while using the app" |
+| `UIFileSharingEnabled` | yes: debug recordings in `Documents/` are visible in Finder |
 
-## 3. Jak zbudowana jest aplikacja
+## 3. How the app is built
 
-Aplikacja jest napisana w **Expo / React Native** (TypeScript). Dźwięk obsługuje własny **moduł Expo** w Swifcie z dołączonym kodem C++ biblioteki ggwave.
+The app is written in **Expo / React Native** (TypeScript). Sound is handled by a custom **Expo module** in Swift with the ggwave C++ code bundled in.
 
-| Warstwa | Co robi | Katalog |
+| Layer | What it does | Directory |
 |---|---|---|
-| Moduł natywny `Mic` | mikrofon → 48 kHz mono → ggwave → bajty ramki; poziom głośności | `modules/mic/` |
-| Audio | podpina się pod zdarzenia modułu i przekazuje ramki dalej, loguje je do pomiarów | `src/audio/` |
-| Hooki | mikrofon, odbiór i stan rejonów, pozycja GPS, mapa, język | `src/hooks/` |
-| `@fala/protocol` | składanie ramek, `verify()`, dekodowanie STANU, znacznik T13 | `packages/protocol/` |
-| Dane | zaufane klucze, teksty alertów, typy punktów, tłumaczenia | `src/data/` |
-| Komponenty | interfejs w atomic design (CLAUDE.md, rozdział 7) | `src/components/` |
+| Native module `Mic` | microphone → 48 kHz mono → ggwave → frame bytes; volume level | `modules/mic/` |
+| Audio | subscribes to module events and passes frames on, logs them for measurements | `src/audio/` |
+| Hooks | microphone, receiving and region states, GPS position, map, language | `src/hooks/` |
+| `@fala/protocol` | frame assembly, `verify()`, STATE decoding, T13 marker | `packages/protocol/` |
+| Data | trusted keys, alert texts, point types, translations | `src/data/` |
+| Components | atomic design interface (CLAUDE.md, section 7) | `src/components/` |
 
 ```mermaid
 flowchart LR
-  subgraph natywny [Moduł Mic: Swift + C++]
+  subgraph native [Mic module: Swift + C++]
     MIC[AVAudioEngine] --> FD[FrameDecoder: 48 kHz, ggwave]
   end
   subgraph js [JavaScript]
     L[listen] --> RS[useRegionStates]
-    RS --> RCV["Receiver z @fala/protocol"]
+    RS --> RCV["Receiver from @fala/protocol"]
     RCV --> RS
-    RS --> UI[Ekrany: Mapa, Komunikaty, Historia]
+    RS --> UI[Screens: Map, Messages, History]
     UM[useMicrophone] --> UI
   end
-  FD -- "onFrame: bajty" --> L
+  FD -- "onFrame: bytes" --> L
   MIC -- "onLevel: dB" --> UM
   FD -- "onUndecoded" --> L
 ```
 
-### Układ katalogów
+### Directory layout
 
 ```
 modules/mic/
-  index.ts              typy i dostęp do modułu z JS
-  ios/MicModule.swift   sesja audio, AVAudioEngine, zdarzenia
-  ios/FrameDecoder.swift  konwersja do 48 kHz, porcje po 1024 próbki, ggwave, opcjonalny WAV
-  ios/FalaGgwave.*      most C → ggwave (tylko odbiór, tylko audible-fastest)
-  ios/ggwave/           ggwave 0.4.0 (ta sama wersja co npm ggwave w encoderze)
+  index.ts              types and access to the module from JS
+  ios/MicModule.swift   audio session, AVAudioEngine, events
+  ios/FrameDecoder.swift  conversion to 48 kHz, chunks of 1024 samples, ggwave, optional WAV
+  ios/FalaGgwave.*      C → ggwave bridge (receive only, audible-fastest only)
+  ios/ggwave/           ggwave 0.4.0 (same version as the npm ggwave in the encoder)
 src/
-  audio/       listen() i zegar
+  audio/       listen() and clock
   hooks/       useMicrophone, useRegionStates, useUserPosition, useMapTilesUrl, useLanguage
-  data/        trustedKeys, alerts (słownik), points (typy i przeliczenie), strings (PL/UA/EN)
+  data/        trustedKeys, alerts (dictionary), points (types and conversion), strings (PL/UA/EN)
   components/  atoms, molecules, organisms, templates, screens
-  theme/       kolory, styl mapy
-  utils/       odległość, format czasu
-assets/map/warsaw.pmtiles   mapa offline (ok. 48 MB)
+  theme/       colours, map style
+  utils/       distance, time formatting
+assets/map/warsaw.pmtiles   offline map (about 48 MB)
 ```
 
-## 4. Droga komunikatu: od dźwięku do ekranu
+## 4. Message path: from sound to screen
 
-1. **Użytkownik naciska „Nasłuchuj”.** `useMicrophone` prosi o zgodę na mikrofon i woła `Mic.start()`.
-2. **Moduł natywny słucha.** `AVAudioEngine` oddaje bufory po 4096 próbek. `FrameDecoder` konwertuje je do 48 kHz mono float32 i podaje ggwave porcje po dokładnie 1024 próbki.
-3. **ggwave rozpoznaje transmisję.** Po końcu sygnału moduł wysyła `onFrame` z bajtami ramki albo `onUndecoded`, gdy transmisja była, ale się nie odczytała.
-4. **`listen()` przekazuje ramkę** do `onFrame` z `useRegionStates` i loguje ją w Metro jako `[fala] frame <czas> <hex> peak=<dB>` (format czyta `tools/bench`).
-5. **`Receiver.push(ramka, teraz)` z `@fala/protocol`:**
-    - składa ramki z różnych powtórzeń nadania (`Assembler`, bufory 5 min, najwyżej 64),
-    - po komplecie woła `verify()`,
-    - dekoduje treść STAN,
-    - porównuje `(czas wydania, ID wiadomości)` ze znacznikiem rejonu (SPEC „Odbiór” krok 4).
-6. **Wynik trafia do reduktora stanu** (rozdział 6):
-    - `state`: nowy stan rejonu zastępuje poprzedni,
-    - `rejected` z `invalid` albo `unknown_sender`: neutralna informacja „odebrano niezweryfikowany komunikat”,
-    - pozostałe odrzucenia (`expired`, `replayed`, `malformed`, `bad_content`, `older`, `same`) i `pending`: nic się nie dzieje.
-7. **Ekran się odświeża.** Mapa pokazuje punkty i na 6 s kartę alertów, a zakładka „Komunikaty” dostaje oznaczenie nowości.
+1. **The user presses "Listen".** `useMicrophone` asks for microphone permission and calls `Mic.start()`.
+2. **The native module listens.** `AVAudioEngine` delivers buffers of 4096 samples. `FrameDecoder` converts them to 48 kHz mono float32 and feeds ggwave chunks of exactly 1024 samples.
+3. **ggwave recognises a transmission.** After the signal ends the module sends `onFrame` with the frame bytes, or `onUndecoded` when there was a transmission but it could not be decoded.
+4. **`listen()` passes the frame** to `onFrame` from `useRegionStates` and logs it in Metro as `[fala] frame <time> <hex> peak=<dB>` (the format is read by `tools/bench`).
+5. **`Receiver.push(frame, now)` from `@fala/protocol`:**
+    - assembles frames from different repeats of the broadcast (`Assembler`, 5 min buffers, at most 64),
+    - calls `verify()` once complete,
+    - decodes the STATE content,
+    - compares `(issue time, message ID)` with the region's marker (SPEC "Receiving" step 4).
+6. **The result goes to the state reducer** (section 6):
+    - `state`: the new region state replaces the previous one,
+    - `rejected` with `invalid` or `unknown_sender`: a neutral "Unverified message received" notice,
+    - other rejections (`expired`, `replayed`, `malformed`, `bad_content`, `older`, `same`) and `pending`: nothing happens.
+7. **The screen refreshes.** The map shows the points and, for 6 s, an alert card, and the "Messages" tab gets a "new" marker.
 
-## 5. Natywny moduł mikrofonu
+## 5. Native microphone module
 
-Kod: `modules/mic/`.
+Code: `modules/mic/`.
 
-### API dla JavaScriptu
+### JavaScript API
 
-| Element | Rodzaj | Znaczenie |
+| Item | Kind | Meaning |
 |---|---|---|
-| `requestPermission()` | `Promise<boolean>` | prośba o dostęp do mikrofonu |
-| `start(record)` | `Promise<void>` | start nasłuchu; `record = true` zapisuje też dźwięk 48 kHz do `Documents/fala-<data>.wav` |
-| `stop()` | funkcja | zatrzymuje silnik i zwalnia sesję audio |
-| `onLevel` | zdarzenie `{ db }` | poziom RMS bufora w dBFS, do wskaźnika na przycisku |
-| `onFrame` | zdarzenie `{ bytes }` | bajty jednej odczytanej ramki |
-| `onUndecoded` | zdarzenie | ggwave usłyszał transmisję, ale jej nie odczytał |
+| `requestPermission()` | `Promise<boolean>` | request microphone access |
+| `start(record)` | `Promise<void>` | start listening; `record = true` also saves 48 kHz audio to `Documents/fala-<date>.wav` |
+| `stop()` | function | stops the engine and releases the audio session |
+| `onLevel` | event `{ db }` | RMS level of the buffer in dBFS, for the indicator on the button |
+| `onFrame` | event `{ bytes }` | bytes of one decoded frame |
+| `onUndecoded` | event | ggwave heard a transmission but could not decode it |
 
-### Ważne szczegóły
+### Important details
 
-- **Sesja audio:** `playAndRecord`, tryb `default`, opcje `defaultToSpeaker` i `mixWithOthers`. Tryby `measurement`/`record` (używane przez `expo-audio`) zostawiały na iOS 27 wyciszony mikrofon, dlatego moduł jest własny (BHL-87).
-- **Pełne porcje dla ggwave.** ggwave 0.4.0 psuje stan, gdy dostaje niepełną porcję próbek, i potem już nic nie odczytuje. `FrameDecoder` zbiera próbki do pełnych 1024 i dopiero wtedy woła dekoder.
-- **Tylko `audible-fastest`.** Pozostałe protokoły ggwave są wyłączone przy odbiorze, tak jak w konsoli.
-- **Wątki.** Bufory przychodzą na wątku audio. `FrameDecoder` chroni swój stan blokadą, a `stop()` zamyka instancję ggwave.
-- **Nagrywanie** jest tylko do debugowania (`recordAudio` w `useMicrophone.ts`, domyślnie `false`). Zajmuje ok. 5,8 MB na minutę i pliki nie są usuwane.
+- **Audio session:** `playAndRecord`, `default` mode, `defaultToSpeaker` and `mixWithOthers` options. The `measurement`/`record` modes (used by `expo-audio`) left the microphone muted on iOS 27, which is why the module is custom (BHL-87).
+- **Full chunks for ggwave.** ggwave 0.4.0 corrupts its state when it gets an incomplete chunk of samples and then decodes nothing. `FrameDecoder` collects samples into full chunks of 1024 and only then calls the decoder.
+- **`audible-fastest` only.** The other ggwave protocols are disabled for receiving, as in the console.
+- **Threads.** Buffers arrive on the audio thread. `FrameDecoder` protects its state with a lock, and `stop()` closes the ggwave instance.
+- **Recording** is for debugging only (`recordAudio` in `useMicrophone.ts`, `false` by default). It takes about 5.8 MB per minute and the files are not deleted.
 
-## 6. Stan rejonów i historia
+## 6. Region states and history
 
-Kod: `src/hooks/useRegionStates.ts`.
+Code: `src/hooks/useRegionStates.ts`.
 
-Stan trzyma `useReducer`, a `Receiver` jest tworzony przy pierwszej ramce i żyje do zamknięcia aplikacji.
+State is held by `useReducer`, and the `Receiver` is created on the first frame and lives until the app is closed.
 
-| Pole | Znaczenie |
+| Field | Meaning |
 |---|---|
-| `regions` | aktualny stan każdego rejonu, kluczowany `(ID klucza, 6 B środka)` |
-| `history` | zakończone stany: `replaced` (zastąpiony nowszym) albo `expired` (wygasł) z listą zakończonych alertów |
-| `receivedAt` | czas ostatniego zweryfikowanego stanu (nagłówek „Odebrano”) |
-| `unverifiedAt` | czas ostatniego niezweryfikowanego odbioru; czyszczony po 300 s albo po „Ukryj” |
+| `regions` | current state of each region, keyed by `(key ID, 6 B centre)` |
+| `history` | ended states: `replaced` (replaced by a newer one) or `expired`, with the list of ended alerts |
+| `receivedAt` | time of the last verified state (the "Received" header) |
+| `unverifiedAt` | time of the last unverified reception; cleared after 300 s or after "Hide" |
 
-- **Zastąpienie.** Nowszy stan rejonu zastępuje poprzedni w całości. Alert, którego nie ma w nowym stanie, trafia do historii jako zakończony.
-- **Wygaśnięcie.** Co 15 s reduktor sprawdza `validUntil` i przenosi wygasłe stany do historii.
-- **Brak zapisu na dysk.** Stan, historia i znaczniki są tylko w pamięci. Po restarcie aplikacji wszystko znika (patrz [rozdział 12](#12-ograniczenia-i-luki)).
+- **Replacement.** A newer region state replaces the previous one entirely. An alert missing from the new state goes to history as ended.
+- **Expiry.** Every 15 s the reducer checks `validUntil` and moves expired states to history.
+- **No disk storage.** State, history and markers are only in memory. After an app restart everything is gone (see [section 12](#12-limitations-and-gaps)).
 
-## 7. Co widzi użytkownik
+## 7. What the user sees
 
-Kod: `src/components/`.
+Code: `src/components/`.
 
-| Zakładka | Ekran | Zawartość |
+| Tab | Screen | Content |
 |---|---|---|
-| Mapa | `MapScreen` | mapa z punktami pomocy, przycisk „Nasłuchuj” ze wskaźnikiem głośności, karta alertów przez 6 s po zmianie, informacja o niezweryfikowanym odbiorze |
-| Komunikaty | `MessagesScreen` | aktywne stany rejonów, najnowsze pierwsze; licznik alertów i kropka „nowe” na zakładce |
-| Historia | `HistoryScreen` | zakończone alerty i wygasłe stany |
+| Map | `MapScreen` | map with aid points, "Listen" button with a volume indicator, alert card for 6 s after a change, unverified reception notice |
+| Messages | `MessagesScreen` | active region states, newest first; alert count and a "new" dot on the tab |
+| History | `HistoryScreen` | ended alerts and expired states |
 
-- **Karta rejonu** (`RegionAlerts`): plakietka „✓ Zweryfikowano”, etykieta „ĆWICZENIA” przy bicie ćwiczeń, „stan na HH:MM, ważny do HH:MM”, alerty w kolejności z wiadomości z kolorem tematu i nazwa nadawcy.
-- **Karta punktu** (`PointCard`): typ, status i godziny, odległość i czas dojścia pieszo (80 m/min, gdy jest GPS), nadawca, przycisk „Prowadź” otwierający Apple Maps.
-- **Mikrofon niedostępny** (`MicrophoneNotice`): przy braku zgody przycisk do Ustawień, przy błędzie startu informacja, że mikrofon może być zajęty, np. przez rozmowę.
+- **Region card** (`RegionAlerts`): a "✓ Verified" badge, a "DRILL" label when the drill bit is set, "as of HH:MM, valid until HH:MM", alerts in message order with the topic colour, and the sender name.
+- **Point card** (`PointCard`): type, status and hours, distance and walking time (80 m/min, when GPS is available), sender, and a "Directions" button that opens Apple Maps.
+- **Microphone unavailable** (`MicrophoneNotice`): without permission, a button to Settings; on a start error, a notice that the microphone may be in use, e.g. by a call.
 
-Struktura komponentów:
+Component structure:
 
-| Poziom | Komponenty |
+| Level | Components |
 |---|---|
 | atoms | `Button`, `DrillTag`, `Icon`, `LevelMeter`, `MicIcon`, `PointPin`, `SegmentButton`, `TabLink`, `VerificationBadge` |
 | molecules | `AlertRow`, `AppHeader`, `EmptyState`, `HistoryItem`, `LanguageSwitch`, `ListenButton`, `MicrophoneNotice`, `PointCard`, `RegionAlerts`, `TabBar`, `UnverifiedNotice` |
-| organisms | `ListenPanel` (mikrofon i odbiór), `PointsMap` (mapa, wybór punktu, pozycja) |
+| organisms | `ListenPanel` (microphone and receiving), `PointsMap` (map, point selection, position) |
 | templates | `ScreenLayout` |
-| screens | `RootScreen` (zakładki, język, stan), `MapScreen`, `MessagesScreen`, `HistoryScreen` |
+| screens | `RootScreen` (tabs, language, state), `MapScreen`, `MessagesScreen`, `HistoryScreen` |
 
-## 8. Zaufane klucze i reguły wyświetlania
+## 8. Trusted keys and display rules
 
-Kod: `src/data/trustedKeys.ts`, `src/hooks/useRegionStates.ts`, `src/components/molecules/UnverifiedNotice.tsx`.
+Code: `src/data/trustedKeys.ts`, `src/hooks/useRegionStates.ts`, `src/components/molecules/UnverifiedNotice.tsx`.
 
-- **Lista kluczy jest w buildzie.** `keyId 0` to klucz demo sztabu z nazwą nadawcy. Klucze nie przychodzą przez dźwięk, a nowy nadawca wymaga nowego buildu.
-- **Klucz testowy ze SPEC jest zablokowany.** Gdyby trafił na listę, aplikacja rzuca błąd przy starcie, bo jego część prywatna jest publiczna.
-- **Treść pokazujemy tylko przy `verified`.** `Receiver` oddaje stan wyłącznie po poprawnym podpisie i nowszym znaczniku.
-- **Niezweryfikowany odbiór** (`invalid`, `unknown_sender`) daje jedną neutralną kartę „Odebrano niezweryfikowany komunikat” z godziną ostatniego odbioru, bez treści i bez koloru alertu. Karta znika po 5 min albo po „Ukryj”. Pozostałe statusy nic nie pokazują (SECURITY.md, statusy i UI).
-- **Czas** pochodzi z zegara telefonu. Przy zegarze przesuniętym o ponad 5 min prawdziwy komunikat dostanie `invalid` albo `expired` (THREATS, „Zegar telefonu”).
+- **The key list is in the build.** `keyId 0` is the crisis centre's demo key with the sender name. Keys do not arrive over sound, and a new sender requires a new build.
+- **The SPEC test key is blocked.** If it ended up on the list, the app throws an error at startup, because its private part is public.
+- **Content is shown only for `verified`.** `Receiver` returns a state only after a valid signature and a newer marker.
+- **Unverified reception** (`invalid`, `unknown_sender`) gives a single neutral "Unverified message received" card with the time of the last reception, without content and without alert colour. The card disappears after 5 min or after "Hide". The other statuses show nothing (SECURITY.md, statuses and UI).
+- **Time** comes from the phone's clock. With a clock off by more than 5 min a genuine message gets `invalid` or `expired` (THREATS, "Phone clock").
 
-## 9. Mapa offline i pozycja
+## 9. Offline map and position
 
-Kod: `src/components/organisms/PointsMap.tsx`, `src/hooks/useMapTilesUrl.ts`, `src/hooks/useUserPosition.ts`, `src/theme/mapStyle.ts`.
+Code: `src/components/organisms/PointsMap.tsx`, `src/hooks/useMapTilesUrl.ts`, `src/hooks/useUserPosition.ts`, `src/theme/mapStyle.ts`.
 
-- **Mapa** to plik PMTiles z danymi OpenStreetMap (Protomaps) dla Warszawy, wycięty skryptem `tools/map/extract.sh` z tym samym obszarem co mapa konsoli. Plik jest w repozytorium i trafia do aplikacji jako zasób (`metro.config.js` dodaje rozszerzenie `pmtiles`).
-- **Renderowanie:** MapLibre React Native. Styl jest własny, bez czcionek i sprite'ów, więc mapa nie ma podpisów ulic.
-- **Widok startowy:** środek `52.2315, 21.032`, zoom 13,9 (zakres 10–17).
-- **Punkty** liczone są ze środka rejonu i przesunięć `dx`, `dy` (`fromOffset` z protokołu). Nieznany typ punktu jest pokazywany jako „inny”.
-- **Wybór punktu.** Piny MapLibre nie odbierają dotyku, dlatego pod każdym leży niewidoczne koło na warstwie mapy. Dotyk pinu wywołuje też `Map.onPress`, więc dotyk mapy przez 300 ms po wyborze jest ignorowany.
-- **Pozycja:** `expo-location`, dokładność `Balanced`, aktualizacja co 20 m. Bez zgody mapa działa, a karta punktu pokazuje „brak pozycji GPS”.
+- **The map** is a PMTiles file with OpenStreetMap data (Protomaps) for Warsaw, cut by the `tools/map/extract.sh` script with the same area as the console map. The file is in the repository and is bundled into the app as an asset (`metro.config.js` adds the `pmtiles` extension).
+- **Rendering:** MapLibre React Native. The style is custom, without fonts and sprites, so the map has no street labels.
+- **Initial view:** centre `52.2315, 21.032`, zoom 13.9 (range 10–17).
+- **Points** are computed from the region centre and the `dx`, `dy` offsets (`fromOffset` from the protocol). An unknown point type is shown as "Other".
+- **Point selection.** MapLibre pins do not receive touches, so under each one there is an invisible circle on the map layer. Touching a pin also fires `Map.onPress`, so map touches are ignored for 300 ms after a selection.
+- **Position:** `expo-location`, `Balanced` accuracy, updates every 20 m. Without permission the map works and the point card shows "no GPS position".
 
-## 10. Języki i słowniki
+## 10. Languages and dictionaries
 
-- **Języki:** polski, ukraiński, angielski (`src/data/strings.ts`), przełącznik w nagłówku. Domyślnie polski, wybór nie jest zapamiętywany.
-- **Teksty alertów** (`src/data/alerts.ts`) to tłumaczenia tabeli „Kody alertów” ze SPEC. Nieznany kod daje „Nieznany komunikat, zaktualizuj aplikację”.
-- **Tematy i kolory alertów** grupują kody po starszym bajcie tak jak konsola. Dla protokołu ten bajt nic nie znaczy.
-- **Słownik ma trzy kopie:** SPEC, konsola i aplikacja. Nowy kod alertu trzeba dopisać we wszystkich.
+- **Languages:** Polish, Ukrainian, English (`src/data/strings.ts`), switch in the header. Polish by default; the choice is not remembered.
+- **Alert texts** (`src/data/alerts.ts`) are translations of the "Alert codes" table in SPEC. An unknown code gives "Unknown message, update the app".
+- **Alert topics and colours** group codes by the high byte, as in the console. The byte means nothing to the protocol.
+- **The dictionary has three copies:** SPEC, the console and the app. A new alert code has to be added to all of them.
 
-## 11. Testy i pomiary
+## 11. Tests and measurements
 
 ```
-npm run typecheck -w @fala/decoder   # jedyna automatyczna kontrola aplikacji
+npm run typecheck -w @fala/decoder   # the only automated check of the app
 ```
 
-- **Aplikacja nie ma testów jednostkowych.** Logikę odbioru (składanie, `verify()`, znacznik T13) testuje `packages/protocol` (`npm test`).
-- **Tor akustyczny** mierzy `docs/bench.md`: 0% strat ramek z 1 m w ciszy, 42,5% przy rozmowie przy mikrofonie, 164 bit/s.
-- **Sprawdzenie ręczne:** konsola nadaje w pętli, telefon do 1 m od głośnika, w logu Metro widać linie `[fala] frame`, a na mapie pojawia się zweryfikowany stan.
-## 12. Ograniczenia i luki
+- **The app has no unit tests.** Receiving logic (assembly, `verify()`, T13 marker) is tested by `packages/protocol` (`npm test`).
+- **The acoustic path** is measured in `docs/bench.md`: 0% frame loss at 1 m in silence, 42.5% with people talking next to the microphone, 164 bit/s.
+- **Manual check:** the console broadcasts in a loop, the phone is within 1 m of the speaker, `[fala] frame` lines show up in the Metro log, and a verified state appears on the map.
 
-- **Znacznik stanu nie jest zapisywany na dysk (THREATS T13).** SPEC („Odbiór” krok 4) i SECURITY.md wymagają, żeby znacznik i bieżący stan przeżyły restart. Dziś po restarcie aplikacji powtórka starszej, wciąż ważnej wiadomości zostanie przyjęta. W kodzie jest `TODO` w `useRegionStates.ts`.
-- **Zasięg alertów i strefy nie są rysowane.** SPEC opisuje zaznaczenie obszaru alertów na mapie i oznaczenie „dotyczy Twojej okolicy”. Aplikacja tego nie robi i nie pokazuje wielokątów stref.
-- **Brak obsługi przerwań audio.** Rozmowa telefoniczna albo inna aplikacja może zatrzymać silnik audio, a przycisk dalej pokaże „Słucham”.
-- **Odbiór tylko na pierwszym planie.** Po zablokowaniu ekranu albo przejściu do innej aplikacji odbiór nie jest gwarantowany.
-- **Jedna mapa:** tylko Warszawa. Punkty poza tym obszarem leżą na pustym tle.
-- **„Prowadź”** otwiera Apple Maps, które bez internetu może nie wyznaczyć trasy.
-- **Tylko iOS.** Konfiguracja Androida w `app.json` to pozostałość szablonu, a moduł `Mic` nie ma implementacji na Androida.
+## 12. Limitations and gaps
 
-## 13. Słowniczek
+- **The state marker is not saved to disk (THREATS T13).** SPEC ("Receiving" step 4) and SECURITY.md require the marker and the current state to survive a restart. Today, after an app restart, a replay of an older, still valid message will be accepted. There is a `TODO` in `useRegionStates.ts`.
+- **Alert range and zones are not drawn.** SPEC describes marking the alert area on the map and an "affects your area" label. The app does not do this and does not show zone polygons.
+- **No handling of audio interruptions.** A phone call or another app may stop the audio engine, and the button will still show "Listening".
+- **Foreground receiving only.** After the screen is locked or the user switches to another app, receiving is not guaranteed.
+- **One map:** Warsaw only. Points outside this area sit on an empty background.
+- **"Directions"** opens Apple Maps, which may not be able to plan a route without internet.
+- **iOS only.** The Android configuration in `app.json` is a template leftover, and the `Mic` module has no Android implementation.
 
-| Pojęcie | Znaczenie |
+## 13. Glossary
+
+| Term | Meaning |
 |---|---|
-| Expo / dev build | framework React Native; dev build to własny build z natywnymi modułami, w odróżnieniu od Expo Go |
-| Moduł Expo | natywny kod (tu Swift) wystawiony do JavaScriptu przez `expo-modules-core` |
-| ggwave | biblioteka zamieniająca bajty na dźwięk i z powrotem |
-| Ramka | fragment wiadomości nadawany jednym sygnałem, do 140 B |
-| Stan rejonu | alerty, strefy i punkty obowiązujące w rejonie; nowszy zastępuje starszy w całości |
-| `Receiver` | klasa z `@fala/protocol`: ramki na wejściu, zweryfikowane stany na wyjściu |
-| Znacznik | najnowsze `(czas wydania, ID wiadomości)` przyjęte dla rejonu; chroni przed cofnięciem stanu (T13) |
-| `verified` | jedyny status, przy którym aplikacja pokazuje treść |
-| PMTiles | format mapy offline zapisanej w jednym pliku |
-| dBFS | poziom sygnału względem pełnej skali; 0 to maksimum |
+| Expo / dev build | a React Native framework; a dev build is a custom build with native modules, as opposed to Expo Go |
+| Expo module | native code (Swift here) exposed to JavaScript through `expo-modules-core` |
+| ggwave | a library that turns bytes into sound and back |
+| Frame | a part of a message sent as one signal, up to 140 B |
+| Region state | the alerts, zones and points in force in a region; a newer one replaces an older one entirely |
+| `Receiver` | a class from `@fala/protocol`: frames in, verified states out |
+| Marker | the newest `(issue time, message ID)` accepted for a region; protects against rolling the state back (T13) |
+| `verified` | the only status for which the app shows content |
+| PMTiles | an offline map format stored in a single file |
+| dBFS | signal level relative to full scale; 0 is the maximum |
