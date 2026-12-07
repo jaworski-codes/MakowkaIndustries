@@ -9,7 +9,7 @@ export interface Marker {
 
 export type MarkerOrder = 'newer' | 'same' | 'older';
 
-/** SPEC "Odbiór" step 4: later issue time wins, on a tie the higher message ID. */
+/** SPEC "Receiving" step 4: later issue time wins, on a tie the higher message ID. */
 export function compareToMarker(marker: Marker | undefined, received: Marker): MarkerOrder {
   if (!marker) return 'newer';
   if (received.issuedAt !== marker.issuedAt) return received.issuedAt > marker.issuedAt ? 'newer' : 'older';
@@ -67,7 +67,7 @@ export class Receiver {
     const key = regionKey(v.keyId!, state.regionId);
     const received = { issuedAt: v.issuedAt!, messageId: msg.header.messageId };
     const order = compareToMarker(this.markers.get(key), received);
-    // SPEC "Odbiór" step 4: equal to the marker → already loaded from storage, do nothing.
+    // SPEC "Receiving" step 4: equal to the marker → already loaded from storage, do nothing.
     if (order !== 'newer') return { kind: 'rejected', status: order };
     this.markers.set(key, received);
 
