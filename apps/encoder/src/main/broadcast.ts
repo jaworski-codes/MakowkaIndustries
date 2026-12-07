@@ -26,7 +26,7 @@ export function createBroadcaster({ sign, toSamples, now = () => Date.now() / 10
   let current: { key: string; onAir: OnAir; samples: Float32Array } | null = null;
 
   async function prepare(state: RegionState, validMinutes: ValidMinutes = DEFAULT_VALID_MINUTES): Promise<PrepareResult> {
-    // SPEC "Nadawanie": the validity is not in the key, so a new one waits for the next sign.
+    // SPEC "Broadcasting": the validity is not in the key, so a new one waits for the next sign.
     const key = JSON.stringify(state);
     if (current && current.key === key && current.onAir.validUntil - now() >= RESIGN_BEFORE_S) {
       return { ok: true, onAir: current.onAir, samples: current.samples };

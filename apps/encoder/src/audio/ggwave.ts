@@ -1,7 +1,7 @@
 import factory, { type GgwaveModule } from 'ggwave';
 
 export const SAMPLE_RATE = 48_000;
-/** SPEC "Nadawanie": silence between frames. */
+/** SPEC "Broadcasting": silence between frames. */
 export const FRAME_GAP_S = 0.1;
 /** ggwave variable-length payload limit; equals the SPEC max frame size. */
 export const MAX_FRAME_LEN = 140;

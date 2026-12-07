@@ -1,6 +1,6 @@
 import { FOOTER_LEN, VERSION_TYPE_STATE, encodeState, splitFrames, type RegionState } from '@fala/protocol';
 
-// Measured with ggwave audible-fastest (SPEC "Czas nadania"), not part of the protocol.
+// Measured with ggwave audible-fastest (SPEC "Airtime"), not part of the protocol.
 export const FRAME_FIXED_S = 0.9;
 export const SECONDS_PER_BYTE = 0.033;
 export const FRAME_GAP_S = 0.1;

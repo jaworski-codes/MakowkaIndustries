@@ -6,7 +6,7 @@ import type { ValidMinutes } from '../domain/validity';
 type OnAir = Extract<Awaited<ReturnType<Window['fala']['prepareBroadcast']>>, { ok: true }>['onAir'];
 export type BroadcastMode = 'twice' | 'loop';
 
-/** SPEC "Nadawanie": the same 0.1 s of silence between two passes as between frames. */
+/** SPEC "Broadcasting": the same 0.1 s of silence between two passes as between frames. */
 const PASS_GAP_S = 0.1;
 /** How often main is asked whether the message on air needs signing again (near the end of its validity). */
 const CHECK_EVERY_MS = 60_000;

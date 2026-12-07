@@ -13,7 +13,7 @@ import {
 import type { PointKind } from '@fala/tokens';
 import { DEMO_CENTER } from './region';
 
-// SPEC "Typy punktów": type codes 1..9 in this order.
+// SPEC "Point types": type codes 1..9 in this order.
 export const POINT_KINDS: readonly PointKind[] = ['water', 'generator', 'charging', 'pharmacy', 'shelter', 'fuel', 'food', 'medical', 'assembly'];
 
 export const kindOf = (type: number): PointKind | undefined => POINT_KINDS[type - 1];

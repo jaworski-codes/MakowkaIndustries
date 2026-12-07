@@ -1,4 +1,4 @@
-// Copied from SPEC.md "Kody alertów". TODO(BHL-59): move to @fala/protocol, the decoder needs the same table.
+// Copied from SPEC.md "Alert codes". TODO(BHL-59): move to @fala/protocol, the decoder needs the same table.
 export type Alert = { code: number; text: string };
 
 export const ALERTS: Alert[] = [
